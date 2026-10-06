@@ -1,0 +1,277 @@
+# Bug catalogue — DLSS-G retrofit (NGX direct, Vulkan / DXVK, SM86)
+
+Distilled from Assassin's Creed Origins, builds S6-001 to S6-029 (2026-09-09 to 2026-09-14). Numbers are
+never reused. Each entry: **Symptom**, **Cause**, **How it was found**, **Fix**, **Verify**. VERIFIED
+means measured (date and build or harness run given); HYPOTHESIS means not run; OPEN means the cause is
+not established.
+
+## Index
+
+| The user or the log reports | Entry |
+|---|---|
+| death or a fault at the first DLSS-G create through the sm86 proxy on Vulkan | B1 |
+| "Quit to desktop" hangs after a DLSS-G fault | B2 |
+| VRAM grows each time the feature is recreated | B3 |
+| one long hitch when DLSS-G first evaluates | B4 |
+| `InvalidParameter` for `multiFrameCount > 1` | B5 |
+| graph executor output black while `OutputReal` matches | B6 |
+| executor frame 1 wrong on ~23% of pixels after a matching reset | B7 |
+| executor frames alternate right / wrong | B8 |
+| executor right on the reset frame of a game capture, wrong after it | B9 |
+| executor "25% slower than NVIDIA's runtime" | B10 |
+| 3X/4X "bubbling", frames merging into each other | B11 |
+| multi-frame ratio short, acquire timeouts | B12 |
+| a thin text line at the top left of generated frames | B13 |
+| HDR sessions still use the old interpolator | B14 |
+| freeze at start after deleting the old interpolator's DLL | B15 |
+| Vulkan presents stop for seconds after an HDR / display settings change | B16 (OPEN) |
+| generated frames measure a few percent darker in captures | B17 (OPEN) |
+| DLSS-G slower after menus or DLAA frames | B18 |
+| a launch recorder shows zero parameter bytes | B19 |
+| a weight tensor fails its hash | B20 |
+| an HDR conversion test fails on a few very bright channels | B21 |
+
+## B1 — The game dies (or faults under a guard) at the first DLSS-G create through the sm86 proxy on Vulkan
+
+- **Symptom:** the process dies inside `NGX_VK_CREATE_DLSSG` a few seconds after launch, with no crash
+  report (the game's top-level filter displaces yours). Under an SEH guard it logs
+  `0xC0000005 = nvngx_dlssg.dll+0x65119` within 1 ms, in every format.
+- **Cause (VERIFIED 2026-09-10, S6-005):** the bundled 310.1 snippet's first `vkCreateCuModuleNVX` returns
+  `VK_ERROR_INITIALIZATION_FAILED` (-3): its original modules carry PTX for `sm_120`/`sm_89` only. The
+  cleanup then dereferences a null kernel descriptor. The proxy's backend has SM86 replacements, but its
+  hooks substitute them through NvAPI (D3D12), not Vulkan.
+- **How it was found:** runs 2-3 first blamed the buffer-device-address feature bit (dead: DXVK had it
+  on), then "the snippet's own code". A tracer on NGX's Vulkan proc-address callbacks showed the -3.
+- **Fix:** the Vulkan kernel bridge (`ampere-sm86.md`, "The Vulkan kernel bridge"). Wrap the callbacks,
+  intercept only `vkCreateCuModuleNVX`, and substitute the installed SM86 cubin that the backend's
+  72-entry RVA table maps. Hash-pin the runtime and the backend.
+- **Verify:** create `Success` in ~20 ms in every format, 28 substitutions per feature. A synthetic moving
+  rectangle's generated centroid lands at the expected midpoint (243.5 / 251.46 / 259.45 against
+  243.5 / 251.5 / 259.5).
+
+## B2 — "Quit to desktop" hangs after a DLSS-G create faulted
+
+- **Symptom:** exit never completes. The destroy thread sits in `SleepConditionVariableSRW` ←
+  `nvngx_dlssg` `Shutdown1` ← `NVSDK_NGX_VULKAN_ShutdownCommon`.
+- **Cause (VERIFIED 2026-09-09, run 3):** the half-built create never started the worker `Shutdown1` waits on.
+- **How it was found:** a dump of the hung process (`tools/Take-Dump.ps1`), then `stackdump.exe -all`.
+- **Fix:** latch any DLSS-G fault, and skip NGX shutdown at exit when one occurred. Continuing after the
+  fault is only half of the guard.
+- **Verify:** clean exit after a caught fault; NGX shutdown still runs when nothing faulted.
+- **Not this bug:** a sandboxed harness run stuck in `NvTelemetryAPI64.dll` → `nvapi64.dll` at shutdown is
+  a sandbox artifact; the same run exits cleanly outside the sandbox (2026-09-09).
+
+## B3 — VRAM climbs each time the DLSS-G feature is recreated
+
+- **Symptom:** device-local memory rises ~500 MB per 3440x1440 create/release cycle and ~220 MB per
+  1920x1080 cycle (23.7 MB → 1,888 MB over four cycles), and 1,537 MB is still held after NGX shutdown.
+- **Cause (VERIFIED 2026-09-11, Stage D4):** 310.1 with the SM86 adapter does not return memory on
+  `ReleaseFeature`, even after `vkDeviceWaitIdle`, with or without `FreeMemOnReleaseFeature=1`. Snippet
+  cache or adapter imports: HYPOTHESIS, not investigated.
+- **How it was found:** `VK_EXT_memory_budget` heap usage logged after every release in the harness.
+- **Fix:** one feature per back-buffer size and format, never released before shutdown; other sizes are
+  declined (`feature-size`).
+- **Verify:** memory is flat across a session.
+
+## B4 — One long hitch the first time DLSS-G evaluates in game
+
+- **Symptom:** ~116 ms of CPU on DXVK's present thread in the interval that contains the create
+  (`cpu mean 567.1 max 116520.8 us`). Later intervals are mean 314-436 µs, max 2.4-3.1 ms.
+- **Cause (VERIFIED 2026-09-12, S6-015):** the snippet warms itself up on its first evaluate.
+- **Fix:** HYPOTHESIS, not built. Create AND warm the feature where a stall is allowed (a loading
+  screen), not at the first eligible present. The worked example still takes the hitch once per session.
+- **Verify:** the first interval's `cpu max` close to the steady maximum.
+
+## B5 — `multiFrameCount > 1` returns `InvalidParameter`: no multi-frame from NVIDIA's runtime
+
+- **Symptom:** `evaluate -> InvalidParameter (0xBAD00005)` for counts 2 and 3 at every index; count 1
+  reproduces the baseline bytes.
+- **Cause (VERIFIED 2026-09-12, harness T2):** the 310.1 snippet validates the COUNT and refuses it (it
+  advertises `MultiFrameCountMax=1`). Stock 310.9.1 on Ampere without the proxy initialises nothing
+  (`Available=0`, `0xBAD0000B`), so a newer DLL is not a route either.
+- **How it was found:** a harness option that sets only those two fields, with a count=1 control arm.
+- **Fix:** execute the model's published dispatch graph yourself and drive its `time` variable
+  (`graph-executor.md`). Never synthesise a frame by interpolating a generated frame against a real one.
+- **Verify:** `more` at 0.5 is bit-identical to the snippet's frame.
+
+## B6 — The graph executor's generated frame is black while its OutputReal matches
+
+- **Symptom:** interpolated output RGB 0, alpha 255, on frames 1-3; the reset frame and `OutputReal` match
+  outside the banner.
+- **Cause (VERIFIED 2026-09-12/13, two errors):**
+  - (a) kernels were chosen by entry name. `k_conv_fp16_nhwc` is the entry point of 20+ modules, and 60
+    of the 77 frame dispatches launch modules the snippet creates from its own addresses, outside the
+    backend's table.
+  - (b) the fitted binding table split one physical image into several resources: 52 images where the
+    snippet creates 25. Reset op 6 wrote graph id 6 into our resource 5; op 8 read id 6 from resource 19,
+    which nothing wrote.
+- **How it was found:** (a) from the recorded module RVAs; fixing it left the output black. (b) from
+  comparing every internal resource against the snippet's own object after the reset frame, in
+  first-bind order (`res 19 ... DIFFERS ... nonzero ours 0`).
+- **Fix:** take each kernel's module by recorded RVA and size; key resource identity on the snippet's object.
+- **Verify:** reset state `24 identical, 0 DIFFER` (132 resources, 25 images).
+
+## B7 — The executor's frame 1 differs on ~23% of pixels although every resource matched before it
+
+- **Cause (VERIFIED 2026-09-13):** the graph's `filter` 0 is the LINEAR sampler and 2 the NEAREST one;
+  the first reading had them swapped. The swap is invisible wherever a kernel samples at texel centres,
+  which is why the reset phase matched.
+- **How it was found:** four instruments, in order:
+  1. State digests before frame 1: 132 identical, which killed "bad history".
+  2. The recorded clears and fills: all agree.
+  3. A per-op localiser: first divergence at frame op 10, kernel 55.
+  4. Copies recorded INTO the snippet's own command stream around that launch: same module, blob and
+     inputs, different output.
+  The recorded samplers' filter fields then read `filter 0 -> LINEAR 21 slots, filter 2 -> NEAREST 31`.
+- **Fix:** 0 → linear, 2 → nearest, -1 → storage image (no sampler).
+- **Verify:** `resources vs the snippet after frame 1: 132 identical`.
+
+## B8 — Executor frames alternate: frame 1 right, frame 2 wrong, frame 3 right
+
+- **Cause (VERIFIED 2026-09-13):** the snippet alternates seven history resource pairs between frames
+  (24 of 344 frame slots swap), and the table had been fitted on one evaluate. The alternation restarts at
+  every reset (VERIFIED in game, S6-019).
+- **How it was found:** slot-by-slot comparison of the bindings of evaluates 1, 2 and 3.
+- **Fix:** measure the pairs and swap them on frames of odd parity since the last reset. A `more` phase
+  takes the same orientation as its frame (oracle: `more` at 0.5 == the frame).
+- **Verify:** `VERDICT 4/4`; in game, both orientations match 600 frames after a reset.
+
+## B9 — On a game capture the executor's reset frame matches and every later frame differs
+
+- **Cause (VERIFIED 2026-09-13, G5a):**
+  - (a) the reset phase also carries the evaluate's `clipToPrevClip` / `prevClipToClip`; the first
+    capture's reset frame happened to equal the graph's constants.
+  - (b) a parameter site fitted as `1/rw^2` is `mvecScale / render width`: every earlier recording had
+    passed `mvecScale = 1/rw`, and the game passes -1.
+- **How it was found:** a byte-run logger in the patcher, compared against the snippet's blob. A control
+  arm that copied every known per-frame range still failed, on the k53 `+176` range alone.
+- **Why it is invisible on the reset frame:** the reset phase WRITES history; the next frame is the first
+  to read it.
+- **Fix:** write the matrices in the reset phase too; take `mvecScale` as an input.
+- **Verify:** the S6-015 live clip gives `VERDICT 4/4` with 8 differing blob bytes per frame, the seed only.
+
+## B10 — The executor measures 25% slower than NVIDIA's runtime for the same work
+
+- **Cause (VERIFIED 2026-09-13):** two timing contexts, not two costs. Interleaved in one loop, the
+  executor is 0.17 ms faster (`methodology.md` §7).
+- **Fix:** time the two alternately, repeat by repeat, in one process.
+
+## B11 — At 3X or 4X the tester sees "bubbling", frames merging, while delivery is exact
+
+- **Cause (VERIFIED 2026-09-13, S6-022):** the 310.1 model's content at phases 1/3 and 2/3, faithfully
+  executed. Neither the executor, the `more` phase nor the present path is at fault.
+- **How it was found (`methodology.md` §11):**
+  - A reversed `time` was killed offline: the 1/3 frame is nearer the previous real frame on all three
+    moving frames.
+  - The content control (both slots at 0.5) removed the artifact.
+  - The in-game 1/3 frames equalled the offline executor's, 0 px different.
+- **Fix:** none in the pipeline; ship 2X by default. Revisit only with ground-truth error of the model
+  away from 0.5, measured on a 3x-rate capture.
+- **Verify:** `DlssgMultiFrameHalf=1` removes the artifact at unchanged delivery.
+
+## B12 — Multi-frame RATIO falls between 2 and N; acquires run short or time out
+
+- **Cause:** each generated frame holds its own swapchain image beside the real one and a spare. With one
+  spare, the extra acquire timed out ~1 in 350 frames at 2X on 3 images (VERIFIED 2026-08-10, FSR era);
+  the N-frame generalisation is REASONED (S6-023).
+- **Fix:**
+  - Set `dxgi.numBackBuffers >= N + 2` (generated-image room = images - 3, which keeps two spares).
+  - Acquire only what fits, and record only what was acquired.
+  - Log at swapchain creation whether N fits, or a WARNING naming the value to set.
+- **Verify:** `v2 multi-frame: short of images 0, repeated 0` and RATIO N.00x (S6-021: 2.99-3.00x on 8 images).
+
+## B13 — A thin text line at the top left of every generated frame
+
+- **Symptom:** `NVIDIA DLSSG v310.1.0 CL 35398403 - endpoint - Release - DD v616.64 - VK - Warp: Off -
+  Output 3440x1440 - MVec 1720x720 - 2x - Hudless: Yes - UIAlpha: No`, 12 px tall, rows 8-20.
+- **Cause (VERIFIED 2026-09-13, S6-019):** the release 310.1 snippet draws it with `cuda_font_kernel`
+  (22 launches per evaluate, absent from the published graph) into `OutputInterp` AND `OutputReal`.
+  Presenting the snippet's generated frame put it on screen for four builds, and nobody noticed.
+- **It also breaks naive bit-exact checks:** mask the band by ROWS. The text in `OutputInterp` is not
+  pixel-identical to the text in `OutputReal`, so a mask built from `OutputReal` missed 17-226 edge pixels.
+- **Fix:** present the graph executor's frame, which draws no banner.
+- **Verify:** a snippet replay against an executor export differs by `15912 px, rows (8, 20)` and nothing else.
+
+## B14 — HDR sessions keep using the old interpolator; DLSS-G never evaluates an HDR frame
+
+- **Symptom:** the tester sees FSR's overlay warping in HDR only. The log shows `handed to FSR 218,
+  declined feature-size 218 ... feature 3440x1440 fmt 37 ... hdr evaluates 0`.
+- **Cause (VERIFIED 2026-09-14, S6-025):** Origins' swapchain always starts SDR (fmt 37) and enters HDR
+  (fmt 97) ~8 s later. The feature and executor were created in the first format and never recreated,
+  so every HDR present was declined. The decline line printed the MODEL format (64) as the present's,
+  which misled.
+- **How it was found:** the shim log's swapchain timestamps, and the tester's eye (overlay warping means FSR).
+- **Fix (`hdr.md` §3):**
+  - Keep one executor output set per format, and swap sets on a switch, starting from a reset.
+  - The snippet serves only its own feature's format; anything else is a duplicate.
+  - Log the present format and the model format separately.
+- **Verify:** `DLSS-G's format switches 37 -> 64 ... starts from a reset`, then `hdr evaluates ~600,
+  handed to FSR 0`. S6-027 exercised four switches in both directions.
+
+## B15 — The game freezes in its first seconds after the old interpolator's DLL is removed
+
+- **Cause (VERIFIED by reading, 2026-09-14; the freeze was prevented, not observed):** retiring FSR
+  re-arms `fsr3-fg-modding` F3. That skill's F3 and `references/dxvk-integration.md` ("v3.2 — the timing
+  fix") hold the mechanism: FG mode hides DXVK's present-wait, present-id and swapchain-maintenance
+  extensions, or DXVK waits on present fences the present path drops. F3's fix keyed FG mode on the FSR
+  DLL's presence beside the shim. So removing that DLL, even after nothing loads it, turns FG mode off,
+  and the v2 path still presents with `pNext: (none)`.
+- **How it was found:** grepping every component for the DLL's name before removing it (`methodology.md` §9).
+- **Fix:** the add-on file beside the shim triggers FG mode too; the log names the trigger.
+- **Verify:** `device-extension enumeration filter engaged (FG mode auto-detected from
+  ACOrigins-DLSS-FG.addon64)` with the DLL absent (S6-028 run).
+
+## B16 — OPEN: Vulkan presents stop for ~7 s after an HDR or display settings change, then recover
+
+- **Symptom (2026-09-14, S6-027):** `*** WATCHDOG: no Vulkan present progress for 5062 ms ... our Vulkan
+  present RETURNED`, while D3D11 presents continue at 60 fps. No `vkQueuePresentKHR` reaches the shim for
+  6.8 s, then the stack recovers through `VK_ERROR_OUT_OF_DATE_KHR` and two swapchain rebuilds.
+- **Cause:** HYPOTHESIS, uninstrumented: DXVK skipping presents while the window or display mode changes.
+  It did not recur across the next run's HDR switch, and no earlier run changed display settings mid-session.
+- **Not reproduced at that size, 2026-09-18 (S6-032):** a session with an in-game SDR->HDR toggle and
+  an HDR->SDR toggle back stalled the display ONCE per switch - `displayed real->real` maxima of 498 ms
+  and 577 ms, with `TIMEOUTS 1` in each of those two windows and 0 in every steady one. No watchdog line
+  at all. So half a second is what tearing the interpolation ring down and rebuilding it costs, and the
+  7 s case is something else - most likely the DISPLAY SETTINGS change S6-027 made, not the format switch.
+- **Next:** if it recurs without a settings change, instrument DXVK's present-skip reason first. Reproduce
+  it by changing display settings mid-session, not by toggling the game's HDR.
+
+## B17 — OPEN: generated frames measure 3-7% darker than the presented frame in captures
+
+- **Symptom:** mean luminance, generated / presented, on F8 exports: 0.951-0.969 in HDR (1.0002 on a
+  reset frame), 0.926-0.955 in SDR (S6-022 2X capture).
+- **Known (VERIFIED 2026-09-14):** not the HDR passes (decoded `OutputReal` vs present 1.0002; identical
+  frames offline differ by under 0.1% between SDR and HDR10) and not HDR-specific. The tester sees no
+  brightness flicker. Cause not investigated.
+
+## B18 — DLSS-G gets ~32% slower after the render size changed (a menu or DLAA frame at output size)
+
+- **Cause (VERIFIED 2026-09-11, Stage D6b):** one feature used across a render-size switch stays correct
+  but slower: 3.44 ms fresh against 4.55 ms after the switch (reset frames 0.49 against 0.78 ms).
+- **Fix:** evaluate only upscaled frames; count native-size frames as declined and present a duplicate.
+- **Verify:** `declined native N` only in menus and loading.
+
+## B19 — A dispatch recorder reports zero parameter bytes
+
+- **Cause (VERIFIED 2026-09-12, G1):** `VkCuLaunchInfoNVX.extraCount` counts the CUDA `extra` descriptor,
+  not its slots. `pExtras[0]` is `0x1` = `CU_LAUNCH_PARAM_BUFFER_POINTER`, and the array is
+  `{BUFFER_POINTER, blob, BUFFER_SIZE, &size, END}`.
+- **How it was found:** cross-checking recorded blob sizes against the graph's declared sizes.
+- **Fix:** walk the array to `END` and take the length from the `BUFFER_SIZE` slot.
+- **Verify:** every blob's size equals the graph's (88/88).
+
+## B20 — A graph weight tensor fails its SHA-256 (for example `dl2.weight.01`)
+
+- **Cause (VERIFIED 2026-09-12, G3d):** 26 of the 67 tensors are shorter in the snippet than the buffer
+  they fill. The manifest's `bytes` is the buffer size, `source_bytes` the data, `zero_padding` the rest.
+- **Fix:** read `source_bytes` at `source_file_offset`, then zero-fill.
+- **Verify:** 67/67 tensors hash-verified. Without the hash, 26 subtly wrong tensors would have rendered a
+  plausible wrong picture.
+
+## B21 — A GPU-versus-CPU HDR decode test "fails" on a handful of very bright channels
+
+- **Symptom:** 12 channels per path outside tolerance at ~65 scRGB (~5,200 nits).
+- **Cause (VERIFIED 2026-09-14, H3):** the oracle. Half-float steps are 0.0625 at 64, and the tolerance
+  allowed less than 1.5 steps.
+- **Fix:** a tolerance of two half steps plus float32 precision of the largest term.
+- **Verify:** 0 of 14,860,800 channels outside on both paths.

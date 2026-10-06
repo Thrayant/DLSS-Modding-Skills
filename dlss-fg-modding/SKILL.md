@@ -1,0 +1,107 @@
+---
+name: dlss-fg-modding
+description: Retrofitting NVIDIA DLSS Frame Generation (DLSS-G / DLFG) into a game that never shipped it, through NGX's direct Vulkan interface with no Streamline, on DXVK (D3D11 → Vulkan) — including RTX 30-series (Ampere, SM 8.6) via the sm86 backend and a Vulkan kernel bridge, running NVIDIA's model with your own graph executor (multi-frame), and HDR scRGB games through HDR10. Use when replacing FSR 3.1 frame generation with DLSS-G, wiring its inputs (back buffer, depth, motion vectors, hudless, camera matrices), presenting or pacing generated frames, or when DLSS-G crashes or refuses to create, rejects multiFrameCount, shows a version banner, bubbles at 3X, or HDR stays on the old interpolator.
+---
+
+# DLSS Frame Generation Modding (NGX direct, Vulkan / DXVK, Ampere)
+
+## Scope
+
+- **Covers:** capability and create on Vulkan, and on Ampere through the sm86 proxy plus a Vulkan kernel
+  bridge. Camera observation on a deferred-context D3D11 engine, and frame association for a present-time
+  evaluate. The live adapter, and putting DLSS-G on screen in an existing architecture-B present path.
+  Executing the model's dispatch graph yourself (exact 2X, multi-frame), HDR through HDR10, and retiring
+  the interpolator you replaced — at runtime, then out of the stack, then out of the source.
+- **Distilled from** Assassin's Creed Origins on DXVK 2.5.3, RTX 3090, builds S6-001 to S6-032
+  (2026-09-09 to 2026-09-18, the last of them a passed run with DLSS-G as the only generator). Worked example: `C:\Claude\AC Origins DLSS (DXVK)`. Its `CLAUDE.md` top
+  block names the installed build; its `docs/DLSSG-*.md` hold one file per stage.
+- **Excludes, and points at:** the present path, pacer, hudless producer and DXVK shim
+  (`fsr3-fg-modding`), and the NGX Vulkan SR backend (`dlss-modding`). DLSS-G reuses both unchanged.
+
+## Standing warnings
+
+1. **On Ampere + Vulkan the proxy alone faults at create; the kernel bridge fixes it, and the proxy is the
+   user's decision.** Defender flags it (`Trojan:Win32/Posilod.CA!cl`), so never deploy it by script. The
+   fault is a failed CUDA module import, fixed by substituting the installed SM86 cubins (`bug-catalog.md`
+   B1, `ampere-sm86.md`).
+2. **Every "it works" needs a bit-exact oracle and a poison arm.** Replay the exact bytes the live feature
+   was given and compare bit for bit. Pair every IDENTICAL with a deliberately wrong run: three of four
+   "identical" kernels were void (`methodology.md` §4-§5).
+3. **Failures here render plausible wrong pictures, not errors.** Resource identity, the sampler mapping,
+   per-site symbol scopes, history alternation, weight padding and a reset phase's matrices were each
+   silently wrong once (B6-B9, B19-B20). Compare internal state against the reference, not the picture.
+4. **The game may not be in the format you test.** Origins starts every session SDR and switches to HDR
+   seconds later, so a feature made in the first format sent HDR back to FSR (B14). Handle format switches,
+   and check any premise about the game in its own logs first (`methodology.md` §10).
+5. **Retire the old interpolator one variable at a time, and find what else keys off its NAMES.** Present
+   a duplicate, never hand a frame back. The shim's FG mode depended on FSR's DLL existing (B15,
+   `methodology.md` §6, §9). When its code finally goes, the renames are the risk, not the deletion: an
+   ini SECTION is a switch too, three couplings in the present path are silent if broken, and a rename
+   retires the CHECKS written against the old name (`methodology.md` §12, `live-integration.md` §9).
+   Done on this project, and it passed: run 28.
+
+## Session-start protocol
+
+1. **In the worked example:** read `CLAUDE.md`'s top block for the build actually installed, then the stage
+   doc it names. Read the game log's first line (the build marker) before trusting any symptom.
+2. **Read what was on screen, not what ran:** `dlssg-packet: ... GENERATED FRAME BY: dlssg N, duplicate N,
+   declined N` (`fsr N` before S6-031), `dlssg-live: interval`, `dlssg-graph: interval` and
+   `v2 COVERAGE: RATIO`. The present path's own log is `aco_present.log` (`aco_fsrfg.log` before S6-031).
+3. **Before diagnosing,** open `references/bug-catalog.md`, then `run-ledger.md` for what was already tried.
+4. **Keys** (all `[Debug]`, read at startup, each a no-rebuild rollback): `DlssgGraphExec`,
+   `DlssgFrameMultiplier`, `DlssgMultiFrameHalf`, `DlssgNativeKernels`, `DlssgProbe`, and `DlssgCapture`
+   (2 = the F8 identity capture). `FgBackend`, `DlssgPresent` and `DlssgHdr` existed until S6-031 and
+   were deleted with the second generator: all three defaulted to 1 and 1 became unconditional.
+5. **In a new game:** start at `methodology.md` §3 (the capability and create probe), then
+   `live-integration.md` §1 (what to settle offline) before any live evaluate.
+
+## Quick triage
+
+| The user or the log reports | Read |
+|---|---|
+| crash or fault at the first DLSS-G create (sm86 proxy, Vulkan) | B1 |
+| exit hangs after a DLSS-G fault | B2 |
+| VRAM grows whenever the feature is recreated | B3 |
+| one long hitch when DLSS-G starts | B4 |
+| `InvalidParameter` for `multiFrameCount > 1`, or "how do I get 3X" | B5, `graph-executor.md` |
+| our executor's frame black, alternating, or wrong only after the reset frame | B6, B7, B8, B9 |
+| our executor "slower than NVIDIA's runtime" | B10 |
+| 3X "bubbling", frames merging into each other | B11 |
+| multi-frame ratio short, acquire timeouts | B12 |
+| a thin text line at the top left of generated frames | B13 |
+| HDR still uses the old interpolator, overlay warps only in HDR | B14 |
+| freeze at start after deleting the FSR DLL | B15 |
+| "delete the old interpolator's code", "clean up the dead integration" | `live-integration.md` §9, `methodology.md` §12 |
+| a setting stopped applying after a rename, or fullscreen/VRR changed from a cleanup commit | `methodology.md` §12 |
+| screen stops for seconds after an HDR or display settings change | B16 |
+| generated frames slightly darker in captures | B17 |
+| DLSS-G slower after menus or DLAA | B18 |
+| a recorder shows zero parameter bytes, or a weight hash fails | B19, B20 |
+| an HDR conversion test fails on bright pixels | B21 |
+| camera matrices wrong or missing, or observation costs ms of CPU | `camera-observation.md` §1-§3, §7 |
+| inputs from the wrong frame, a present showing another frame's packet | `frame-association.md` §4-§5 |
+| a kernel swap "identical", or porting upstream's speedups | `methodology.md` §5, `ampere-sm86.md` |
+| "upstream has updated, port it" / a newer DLSS-G model / the graph asset missing | `ampere-sm86.md` "Upstream 0.3.0-0.3.3" |
+| a GPU saving invisible in fps | `methodology.md` §7 |
+
+## File map
+
+| File | Read it when |
+|---|---|
+| `references/methodology.md` | Planning any step: the rules that took DLSS-G from a faulting create to 2X on screen, HDR, and the old interpolator gone. §4-§7 first, §12 before any cleanup; §1-§3 are the original design facts. |
+| `references/bug-catalog.md` | Before diagnosing any symptom: B1-B21, symptom → cause → evidence → fix → verify. |
+| `references/ngx-dlssg-contract.md` | Writing the create or evaluate call: every parameter from the 310.6 headers, and what 310.1 actually does with each input. |
+| `references/ampere-sm86.md` | RTX 30-series: the proxy, the Defender finding, the Vulkan kernel bridge, upstream and forks, the one portable 0.2.4 kernel. |
+| `references/camera-observation.md` | Camera matrices from a deferred-context D3D11 game: context identity, vtable hooks, shadow maps, contention (§7), conversion (§8). Read §1-§2 first. |
+| `references/frame-association.md` | Proving camera, depth, motion, hudless and back buffer belong to one frame for a present-time evaluate: the packet ring and queue order. |
+| `references/live-integration.md` | The live adapter: offline answers first, locks, the create, one evaluate, resets and records, on screen, retiring the old interpolator and then deleting it (§9). |
+| `references/graph-executor.md` | Running the 310.1 model's dispatch graph yourself: verifying the graph, symbols, resources, per-frame bytes, `more` for multi-frame, cost, live modes. |
+| `references/hdr.md` | HDR (scRGB) games: the HDR10 encode and decode passes, games that start SDR and switch, accuracy and cost. |
+| `references/run-ledger.md` | What each tester run asked, predicted and showed, S6-001 to S6-032, with the dead hypotheses kept. Run 28 PASSED 2026-09-18: one frame generator, in the code as well as at runtime. |
+
+## Legend
+
+- **VERIFIED:** measured. The entry says when (date) and on what (build, harness run or game run).
+- **HYPOTHESIS:** reasoned or planned, not run. Never write a fix as fact before it has run.
+- **OPEN:** observed; the cause is not established.
+- **🔴 CORRECTED <date>:** an earlier claim was wrong. The original text stays beside the correction, with the evidence.
