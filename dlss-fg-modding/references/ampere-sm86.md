@@ -9,10 +9,8 @@ Source: https://github.com/sdli1995/dlssg_for_sm86 (first release 2026-09-07; RE
   widens nothing, the architecture spoof explained, and the graph dependency that got fragile. Then "The
   Vulkan kernel bridge" (VERIFIED 2026-09-10, the fix for the create fault), "Upstream and forks" (read
   2026-09-10/12), "Optimized 0.2.4 kernels: exactly one is portable" (VERIFIED 2026-09-12).
-- "What is validated" carries a 🔴 correction: the create fault is a failed CUDA module import, not code
-  the caller cannot influence.
-- The 0.3.x section carries a 🔴 on reachability: a newer model is now HARDER to adopt than in September,
-  because upstream stopped publishing the dispatch graph.
+- The 0.3.x section's last finding: a newer model is now HARDER to adopt than in September, because
+  upstream stopped publishing the dispatch graph.
 
 ## What it is
 
@@ -46,23 +44,16 @@ Source: https://github.com/sdli1995/dlssg_for_sm86 (first release 2026-09-07; RE
     `FrameGeneration.Available=1`, `FeatureInitResult=0x1`, `MultiFrameCountMax=1`;
   - `GetFeatureRequirements` is NOT spoofed — it still says `AdapterUnsupported`,
     `MinHWArchitecture 0x190` (Ada); informational, the create is not gated on it;
-  - **the bundled 310.1 snippet faults inside `NGX_VK_CREATE_DLSSG`** (`0xC0000005`, an
-    invalid-pointer READ at `nvngx_dlssg.dll+0x65119`, `mov rax,[rbx+0x10]; mov rcx,[rax]` in an
-    entry-iteration loop), within 1 ms, before any `kernel_create` in the backend log, in every
-    format tried (B8G8R8A8 first; the guard stops after one fault). Nothing the caller passes
-    reaches that code: the SDK's Vulkan DLSS-G create has no queue or queue-family parameters.
-    🔴 CORRECTED 2026-09-10 (S6-005, recorded here 2026-09-14): the backend log counts its NvAPI hooks and
-    never sees Vulkan imports, so "before any kernel_create" meant nothing. A Vulkan tracer showed the
-    snippet's first `vkCreateCuModuleNVX` returning `VK_ERROR_INITIALIZATION_FAILED` (-3); the fault is
-    its cleanup dereferencing a null kernel descriptor. The caller CAN influence it: substitute the SM86
-    module (the bridge below, `bug-catalog.md` B1).
+  - **the bundled 310.1 snippet faults inside `NGX_VK_CREATE_DLSSG`** (`0xC0000005` at
+    `nvngx_dlssg.dll+0x65119`) within 1 ms in every format: its first `vkCreateCuModuleNVX` returns
+    `VK_ERROR_INITIALIZATION_FAILED` (its modules carry PTX for sm_120/sm_89 only) and its cleanup
+    dereferences a null kernel descriptor. The backend log never shows it (it counts NvAPI hooks, not
+    Vulkan imports); a tracer on NGX's Vulkan proc-address callbacks did. Substituting the SM86 module
+    fixes it (the bridge below, `bug-catalog.md` B1).
   - a snippet that faulted there **deadlocks `NVSDK_NGX_VULKAN_Shutdown1`** at exit
     (`SleepConditionVariableSRW` forever) — skip NGX shutdown after a caught fault.
-  Untried: `KernelImage=PTX` (unlikely to matter, the fault precedes kernels) and `Mode=Pinned`
-  on NVIDIA's own 310.9.1 (expected to fall back to `0xBAD0000B`, since the spoof is what passes
-  the adapter check). Both are one ini edit and one run.
-  🔴 CORRECTED 2026-09-12 (harness T1): without the proxy, stock 310.9.1 initialises no DLSS-G at all on
-  this GPU (`Available=0`, `0xBAD0000B`), so a Pinned 310.9.1 is not a route; the untried runs are moot.
+  - Without the proxy, stock 310.9.1 initialises no DLSS-G at all on this GPU (`Available=0`,
+    `0xBAD0000B`), so `Mode=Pinned` on 310.9.1 is not a route.
 - Frame timing, latency and long-term stability "not yet measured" by the author.
 - Not mentioned: HAGS (Streamline's DLSS-G plugin requires hardware-accelerated GPU scheduling; the
   NGX snippet's own stance is unknown), Reflex, HDR.

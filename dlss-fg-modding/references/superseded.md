@@ -1,0 +1,21 @@
+# Superseded beliefs
+
+What this skill once said, and the run that replaced it. The other files state only the current truth.
+
+| belief | replaced by |
+|---|---|
+| DLSS-G on Ampere + Vulkan is blocked until the sm86 proxy ships Vulkan support; the snippet faults "before any kernel", in code the caller cannot influence | S6-005 (2026-09-10): the snippet's first `vkCreateCuModuleNVX` fails (PTX for sm_120/sm_89 only); the Vulkan kernel bridge substitutes the SM86 cubins and the create succeeds in three formats (B1) |
+| a newer DLSS-G runtime would give multi-frame on Ampere | harness T2: 310.1 refuses `multiFrameCount > 1`; stock 310.9.1 initialises nothing on Ampere; the graph executor delivers 3X/4X (B5) |
+| `Mode=Pinned` on NVIDIA's 310.9.1 is a route worth a run | harness T1: `Available=0`, `0xBAD0000B` without the proxy |
+| DLSS-G on a 3090 costs "several times" NVIDIA's 1.78 ms | measured 3.03-3.13 ms at 3440x1440 |
+| the release snippet draws no debug text unless `OutputReal` is fed | it draws a version banner on every generated frame and on `OutputReal` (B13) |
+| the v2 present path runs inside DXVK's queue lock, so the DLSS-G create can take it | it does not; taking it self-deadlocked; the live module never takes it |
+| the hudless scratch sits in `GENERAL` | DXVK reports `SHADER_READ_ONLY_OPTIMAL`; transition from what it reports |
+| the jitter's units (clip vs pixels) must be settled | 310.1 ignores `jitterOffset` (clip, pixel, zero: bit-identical) |
+| `mvecScale = {-1/w, -1/h}` for UV vectors | raw UV takes `{-1,-1}`; the other normalises twice |
+| HDR needs a hypothetical PQ10 conversion; SDR first | built and verified: scRGB → HDR10 encode, FP16 decode (`hdr.md`) |
+| key the DLSS-G packet by frame id | the dispatch's frame id runs ahead of the queue on 0.25% of presents; select by queue order (S6-014) |
+| keep the retired FSR interpolator's code dormant | removed at S6-031: a dormant integration costs reading, not running |
+| "four mutexes and a heap node" are the observer's remaining cost | S6-029: lock contention, not work; per-context slots cut it 19x under threads |
+| graph `filter` 0 = NEAREST, 2 = LINEAR; identity keyed per slot; matrices only in the frame phase | B7, B6, B9 |
+| `FgBackend` was planned and never implemented | implemented at S6-015, then deleted with the second generator at S6-031 |

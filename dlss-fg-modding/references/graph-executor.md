@@ -13,8 +13,8 @@ generation at any phase, and HDR by changing only formats. Distilled from the wo
 - §1 verify the graph against your own snippet first; §2 symbols and sizes; §3 resources, modules,
   samplers, weights, barriers; §4 per-frame bytes; §5 multi-frame; §6 cost; §7 live integration;
   §8 limits and asset policy.
-- Corrected in place: the module identity, sampler mapping, history and resource entries in §3, and the
-  reset matrices and `mvecScale` site in §4. The evidence chains are B6-B9.
+- The evidence chains behind §3's identity, sampler and history rules and §4's reset matrices are
+  B6-B9.
 
 ## §1. The graph is a recording of our own snippet — VERIFIED 2026-09-12 (G1)
 
@@ -68,13 +68,13 @@ nxr, nyr = ceil (same)                  radius2 = (H/30)^2   motion_radius2 = (H
   `vkGetBufferDeviceAddress` calls, which the kernel bridge already wraps.
 - **Externals:** 50 colour and hudless (sampled), 51 motion, 52 depth, 53 the interpolated output
   (storage). The evaluate also does one `vkCmdCopyImage` from the back buffer to `OutputReal`.
-- **Identity is the snippet's OBJECT:** 132 resources, 25 images. 🔴 CORRECTED 2026-09-13: the first fit
-  keyed identity differently, produced 52 images, and rendered black (B6).
+- **Identity is the snippet's OBJECT:** 132 resources, 25 images (a fit keyed otherwise produced 52
+  images and rendered black, B6).
 - **Kernels by recorded module RVA and size, never by entry name:** 59 kernels, 20 from the backend's
   table and 39 from the snippet's own addresses, all created with 64-bit texturing mode (B6).
 - **Samplers:** exactly two, both `CLAMP_TO_EDGE`, normalised coordinates, no mips, no compare. Graph
-  `filter` 0 = LINEAR, 2 = NEAREST, -1 = storage image. 🔴 CORRECTED 2026-09-13: first read the other way
-  round (B7).
+  `filter` 0 = LINEAR, 2 = NEAREST, -1 = storage image (read the other way round, it corrupts ~23% of
+  frame 1, B7).
 - **History:** 7 pairs over 24 slots alternate every frame. Swap them on odd parity since the last reset;
   the alternation restarts at every reset (B8).
 - **Weights:** read `source_bytes` from the snippet on disk at `source_file_offset`, zero-pad to `bytes`,
@@ -97,8 +97,8 @@ nxr, nyr = ceil (same)                  radius2 = (H/30)^2   motion_radius2 = (H
 | k53 `+176` | `mvecScale / render size` |
 | k53 `+120` | an 8-byte seed; leaving the graph's constant gave bit-identical output on every replay (HYPOTHESIS beyond them) |
 
-- 🔴 CORRECTED 2026-09-13: the matrices go into the RESET phase too, and the `+176` site is not
-  `1/render²`. Both errors were invisible on the reset frame (B9).
+- The matrices go into the RESET phase too. Both that and the `+176` site's meaning are invisible on
+  the reset frame, which writes history without reading it (B9).
 - Everything else comes from the graph: the executor needs no blob from the snippet.
 
 ## §5. Multi-frame: `more` is the frame phase's tail — VERIFIED 2026-09-13 (G4)

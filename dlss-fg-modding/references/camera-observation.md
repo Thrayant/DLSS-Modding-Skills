@@ -13,7 +13,7 @@ against what the GPU actually read.
 - §7 (S6-029, VERIFIED 2026-09-14): the cost left after shadowing was lock CONTENTION, not work. Measure
   it with a threaded bench before redesigning; this corrects §5's "four mutexes" reading.
 - §5 (shadow maps, VERIFIED 2026-09-11 by S6-011: exact, nothing read back, 8x cheaper).
-- §6: the SR path's jitter equals the context-exact CB5 row 3 on every sampled frame; 🔴 310.1 ignores
+- §6: the SR path's jitter equals the context-exact CB5 row 3 on every sampled frame; 310.1 ignores
   its units.
 
 ## §1. The write a draw reads belongs to its own context and command list — VERIFIED 2026-09-11
@@ -57,32 +57,22 @@ earlier S6-008 build copied whole buffers and its world frames did slow, to 22-2
 
 ## §5. Shadow the admitted maps so nothing is read back - VERIFIED 2026-09-11 (S6-011)
 
-🔴 CORRECTED 2026-09-11 (was HYPOTHESIS until S6-011 ran): in game, every admitted map was
-redirected (`redirected` = `discard`, `fallback 0`, `gpu-read 0.00`), 12/12 camera rows and 4/4
-deliveries MATCH, the tester saw no visual change, and the observer's cost fell from 12.1-13.7 to
-1.5-1.7 ms of CPU per world frame. What is left is bookkeeping, not memory: four mutexes and a heap
-node per map; per-context lock-free records are the next cut. The original text follows.
-
-🔴 CORRECTED 2026-09-14 (S6-029, §7): "four mutexes and a heap node" was the right list for the wrong
-reason. The locks were not expensive to take; they were expensive to WAIT on, and the 1.5-1.7 ms was
-also a floor, because the unmap's table lookup and the tracker completion ran outside the timer.
-
 Hand the caller a cached 4 KiB shadow block for each admitted `WRITE_DISCARD` map; in the Unmap hook
 copy it into the real mapping before the real Unmap (write-combined stores are cheap) and take the
 rows from the shadow. D3D11 leaves DISCARD contents undefined and forbids using the pointer after
 Unmap, and a ReShade add-on reading at `unmap_buffer_region` still reads the same bytes, so a conforming
-caller cannot tell. A redirected map must complete even after observation stops. WARP tests pass;
-the game run decides cost, parity and whether anything on screen changes.
+caller cannot tell. A redirected map must complete even after observation stops.
+
+In game every admitted map was redirected (`redirected` = `discard`, `fallback 0`, `gpu-read 0.00`),
+12/12 camera rows and 4/4 deliveries MATCH, nothing changed on screen, and the observer fell from
+12.1-13.7 to 1.5-1.7 ms of CPU per world frame. The remainder was lock contention, not work (§7).
 
 ## §6. The SR path's jitter is the camera's jitter - VERIFIED 2026-09-11 on eight frames
 
 CB5 row 3 xy, observed context-exact and equal to the GPU's bytes, was bit-identical to the jitter
-the SR path resolves for the same TAA entry (S6-010 and S6-011, four frames each). The same value
-can feed DLSS-G; its `jitterOffset` units (pixels or clip) are still unproven - the direct NGX
-header says clip, the Streamline guide says pixels.
-
-🔴 CORRECTED 2026-09-11 (Stage D6c, harness): on 310.1 the units do not matter. Clip, pixel and zero jitter
-gave bit-identical output, so the question is moot for this runtime. Re-test it on any other runtime.
+the SR path resolves for the same TAA entry (S6-010 and S6-011, four frames each). Its units do not
+matter on 310.1: clip, pixel and zero jitter gave bit-identical output (Stage D6c). The NGX header says
+clip and the Streamline guide says pixels; re-test on any other runtime.
 
 ## §7. What is left after shadowing is contention: bench it threaded, then keep state per context — VERIFIED 2026-09-14
 

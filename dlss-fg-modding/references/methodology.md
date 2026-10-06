@@ -12,8 +12,7 @@ original index text, moved here verbatim on 2026-09-14 when `SKILL.md` became an
   against the old name, VERIFIED 2026-09-18), §9 (a file can be a switch), §10 (check a premise in the
   game's own logs), §11 (a content control splits a model artifact from a presentation one). §12
   extends §9 one level up.
-- **Most corrected:** §1 fact 3 (the Vulkan route was not blocked; more than one generated frame needs
-  your own scheduler) and §3 (a limiter-capped game cannot show GPU savings in fps).
+- Earlier beliefs these sections replaced are in `superseded.md`.
 - **§4-§7** are the working method that took DLSS-G from a faulting create to 2X on screen, HDR, and
   FSR retired, in six days.
 
@@ -30,26 +29,16 @@ original index text, moved here verbatim on 2026-09-14 when `SKILL.md` became an
    is exactly architecture B of `fsr3-fg-modding` — own present doubling, own pacer, private
    backbuffer copy, MRT hudless — so the shipped FSR FG present path carries over and only the
    dispatch changes. **The generated frame is presented BEFORE the retained real frame**, same as FSR.
-3. **NVIDIA gates it to RTX 40-series.** The guide says so, and the NGX core reports
-   `NVSDK_NGX_FeatureSupportResult_AdapterUnsupported` below Ada. The only known way onto Ampere is
+3. **NVIDIA gates it to RTX 40-series** (`AdapterUnsupported` below Ada). The way onto Ampere is
    `sdli1995/dlssg_for_sm86`: a closed-source `version.dll` / `winmm.dll` proxy that redirects the
-   `nvngx_dlssg.dll` load to a bundled 310.1 runtime plus an SM 8.6 kernel backend (cubin or PTX).
-   `references/ampere-sm86.md` has what is known about it — including that **Windows Defender
-   classifies the DLL as `Trojan:Win32/Posilod.CA!cl`, severity 5**, and that it was validated on
-   D3D12 only. **Vulkan, VERIFIED over runs 2–3 (2026-09-09): the proxy DOES reach the Vulkan
-   capability path (`FrameGeneration.Available=1`, both `nvngx_dlssg.dll` loads redirected, backend
-   installed), and its bundled 310.1 snippet then FAULTS inside `NGX_VK_CREATE_DLSSG`** — in its own
-   code, before any kernel, on a structure walk the caller cannot influence. The route is blocked
-   until the proxy ships Vulkan support (its issue #5 is open), not closed by anything measured.
-   🔴 CORRECTED 2026-09-11: the route was not blocked. In the worked example S6-005 (2026-09-10)
-   fed the installed SM86 kernels through `VK_NVX_binary_import`; game feature creation passed in
-   three formats and captured world frames evaluate offline (`docs/DLSSG-SM86-VULKAN.md`). The
-   proxy itself still ships no Vulkan support.
-   🔴 CORRECTED 2026-09-14: the fault was not "before any kernel": the snippet's first
-   `vkCreateCuModuleNVX` returned -3, and its cleanup dereferenced null (`bug-catalog.md` B1).
-   **And more than one generated frame is not a question of runtime version.** 310.1 refuses
-   `multiFrameCount > 1` (B5). Upstream re-executes the same model with its own scheduler, and the
-   worked example now does too (`graph-executor.md`).
+   `nvngx_dlssg.dll` load to a bundled 310.1 runtime plus an SM 8.6 kernel backend. Windows Defender
+   flags it (`Trojan:Win32/Posilod.CA!cl`), and it was validated on D3D12 only. **On Vulkan
+   (VERIFIED 2026-09-10, S6-005)** the proxy reaches the capability path, but its snippet's first
+   `vkCreateCuModuleNVX` fails (its modules carry PTX for sm_120/sm_89 only) and the cleanup faults;
+   the worked example's Vulkan kernel bridge substitutes the installed SM86 cubins and the feature
+   creates in three formats (`ampere-sm86.md`, `bug-catalog.md` B1). **More than one generated frame
+   is not a question of runtime version:** 310.1 refuses `multiFrameCount > 1` (B5); executing the
+   model's dispatch graph yourself delivers it (`graph-executor.md`).
 
 ## §2. Four things the proxy runs taught — VERIFIED 2026-09-09 (runs 2–3, `run-ledger.md`)
 
@@ -83,20 +72,14 @@ original index text, moved here verbatim on 2026-09-14 when `SKILL.md` became an
 - **Then get an image before presenting one** — `fsr3-fg-modding` phase 2: evaluate into the ring
   slot and blit it over the real frame. A sane picture proves the interpolation; a bad one names
   the input by its artifact, exactly as for DLSS SR.
-- **Price it with the timestamps you already own** (arch B dividend). NVIDIA's own numbers are
-  1.78 ms at 1440p 2× on a 4090; a 3090 has no FP8 path, so expect several times that. The FSR
-  path costs 1.8 ms. A generated frame that costs more than the GPU headroom behind the real-frame
-  cap turns 2× into less than 1× real, and no pacer can fix that.
-- **Every run, prove FG was RUNNING** (F34 in the FSR skill) — `dispatches > 0`,
-  `generated_presents > 0`, and the DLL's own debug text if `OutputReal` is fed.
-
-🔴 CORRECTED 2026-09-12 (price it): measured on the worked example's RTX 3090, 310.1 at 3440x1440 costs
-3.03-3.13 ms, not "several times" 1.78, and it cost no frame time at the 60 fps cap. **At a frame
-limiter's cap, saved GPU time never shows in fps or frame time.** It shows in the present calls and the
-pacing residual (§7).
-🔴 CORRECTED 2026-09-13 (debug text): the release 310.1 snippet draws its version banner on EVERY
-generated frame and on `OutputReal`, whether or not `OutputReal` is presented. That makes it a liveness
-sign and a blemish on screen at once (B13).
+- **Price it with the timestamps you already own** (arch B dividend). Measured on the RTX 3090: 310.1
+  at 3440x1440 costs 3.03-3.13 ms per generated frame (NVIDIA quotes 1.78 ms at 1440p on a 4090); the
+  FSR path cost 1.8 ms. A generated frame that costs more than the GPU headroom behind the real-frame
+  cap turns 2× into less than 1× real. **At a limiter's cap, saved GPU time never shows in fps or frame
+  time;** it shows in the present calls and the pacing residual (§7).
+- **Every run, prove FG was RUNNING** (`fsr3-fg-modding` F34) — `dispatches > 0`,
+  `generated_presents > 0`. The release 310.1 snippet draws a version banner on every generated frame
+  and on `OutputReal` (B13): a liveness sign and a blemish at once.
 
 ## §4. Qualify the feature offline, then prove the live wiring against a replay of the very bytes — VERIFIED 2026-09-11/12
 
@@ -156,17 +139,13 @@ is a second thing to debug.
 - **The hand-back.** FSR looks its prepare up by `frameID % N`, so its first dispatch after a gap reads
   a stale entry. The present that sees the latch go 1 → 0 shows one duplicate instead.
 - **H6b.** The old interpolator's DLL was also the switch for the Vulkan shim's FG mode (§9, B15).
-- **Retire, don't delete.** The old code stays dormant. Deleting thousands of carried lines buys nothing
-  once the runtime is not loaded, and it breaks the port's diffability.
+- **Then delete it** (§12, `live-integration.md` §9): once nothing loads the old runtime, the cost of
+  a dormant integration is reading it. The worked example kept it dormant for three days, then removed
+  it at S6-031.
 
 **What it cost:** no step was ever rolled back, and every rollback was one ini line or a receipt folder.
-
-The original session-start text, kept as a record: *"Which backend is live is an ini key
-(`[Debug] FgBackend`), and the FSR path stays shipped and selectable until DLSS-G is user-confirmed —
-a runtime switch, not a rebuild, per the standing doctrine."* It carried
-"🔴 CORRECTED 2026-09-11: `FgBackend` was planned and never implemented".
-🔴 CORRECTED 2026-09-14: `FgBackend` was implemented at S6-015. DLSS-G became the default, and FSR 3.1
-FG was retired from the worked example's stack at S6-027/S6-028.
+`FgBackend` (S6-015) made the switch a runtime key until DLSS-G became the default; FSR 3.1 FG left the
+stack at S6-027/S6-028 and the source at S6-031.
 
 ## §7. Compare GPU costs only alternated in one loop; a capped game shows savings in call costs, not fps — VERIFIED 2026-09-12/13
 

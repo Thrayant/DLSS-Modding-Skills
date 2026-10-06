@@ -98,10 +98,11 @@ description: Retrofitting NVIDIA DLSS Frame Generation (DLSS-G / DLFG) into a ga
 | `references/graph-executor.md` | Running the 310.1 model's dispatch graph yourself: verifying the graph, symbols, resources, per-frame bytes, `more` for multi-frame, cost, live modes. |
 | `references/hdr.md` | HDR (scRGB) games: the HDR10 encode and decode passes, games that start SDR and switch, accuracy and cost. |
 | `references/run-ledger.md` | What each tester run asked, predicted and showed, S6-001 to S6-032, with the dead hypotheses kept. Run 28 PASSED 2026-09-18: one frame generator, in the code as well as at runtime. |
+| `references/superseded.md` | Before re-proposing an idea: what this skill once said and the run that replaced it. |
 
 ## Legend
 
 - **VERIFIED:** measured. The entry says when (date) and on what (build, harness run or game run).
 - **HYPOTHESIS:** reasoned or planned, not run. Never write a fix as fact before it has run.
 - **OPEN:** observed; the cause is not established.
-- **🔴 CORRECTED <date>:** an earlier claim was wrong. The original text stays beside the correction, with the evidence.
+- The files state the current truth; earlier beliefs and what replaced them are in `superseded.md`.
