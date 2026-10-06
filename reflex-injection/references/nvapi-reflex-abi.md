@@ -2,7 +2,7 @@
 
 Everything here is verified against NVIDIA's own public headers
 (`github.com/NVIDIA/nvapi`) or measured in a shipped integration. The worked example is
-`C:\Claude\dev\AC Origins DLSS\src\reflex.cpp`.
+`C:\Claude\AC Origins DLSS\src\reflex.cpp`.
 
 **You do not need the NvAPI SDK.** Reflex is five functions and two structs. Vendoring a header
 adds a dependency and a licence obligation to save about eighty lines.
@@ -164,7 +164,8 @@ Timestamps are in **microseconds**. `sizeof` is 15 400.
   change**. Your own per-interval counters do not. Never compare the two across a switch.
 - **Total latency** is `presentEndTime − simStartTime`. Against `gpuActiveRenderTimeUs`, the
   difference is CPU-side latency — the quantity Reflex exists to remove. If it reads in the tens of
-  microseconds, the queue is already drained and Reflex has nothing to reclaim (SKILL.md R11).
+  microseconds, the queue is already drained and Reflex has nothing to reclaim (SKILL.md R11) — but
+  check NVIDIA's DLSS indicator was off for the reading (`dlss-modding` B11).
 - It can return **nothing at all**. Say so in the log; see SKILL.md R10.
 
 ---
