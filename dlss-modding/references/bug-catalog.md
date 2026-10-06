@@ -4,6 +4,7 @@
 
 Verbatim. These are the accreted one-paragraph summaries and corrections that used to sit in the skill's file-map table; the newest entries are usually the most important, and several correct older sections of this file. Read them before the section they name.
 
+- 🔴 **CORRECTED 2026-10-07: B11 on native D3D11 was the DLSS ON-SCREEN INDICATOR (`ShowDlssIndicator`): on = 1-6 ms per evaluate, off = 0.06-0.10 ms, same build and spot. The entry's top block has the numbers; the bullet below is the older correction and rests on indicator-on data.**
 - 🔴 **B11'S FIX LINE WAS WRONG AND IT COST A WHOLE PROJECT: the parenthetical "(NGX D3D12 would equally avoid it — evaluate is record-only there.)" is a HYPOTHESIS WRITTEN AS A FACT, and eleven builds falsified it. Record-only is necessary and NOT sufficient — the cost is being the render thread's FIRST SUBMISSION, so a fence you own prices identically to NGX's (`SIGNAL 5.77 ms`, second Signal in the same frame 0.01 ms). DXVK's safe submit path pays it too (`flush 5380` µs); the async-submit bridge is what wins.** **First stop when debugging any symptom.** B1–B32 with diagnosis narratives, not just fixes.
 - 🔴 **B31 and B32 are the two whose symptom is "the mod works". B31: the jitter never ARRIVES — a `Map`/`Unmap` shadow is silently dead against a `DEFAULT` cbuffer written with `UpdateSubresource`, so DLSS runs a whole session on a constant (0,0) and blurs *pleasantly*. B32: it arrives with the WRONG SIGN, which on a symmetric jitter pattern maps the sample set onto itself and changes only which frame is told it is where — a fine wobble in motion, nothing when still, and no counter anywhere that can name it. Neither is in any shader: one is which CPU API wrote a buffer, the other is a convention inside NVIDIA’s DLL.**
 - 🔴 **B24 and B25 are the two whose cause is NOT where the symptom points. B24: cutscene flicker at NATIVE res only, with every pairing counter at zero — the ENGINE issues no TAA resolve on 15-25% of cutscene frames, and what flickers is which half of its rotating output pair the composite read; the mirror of B6, and the counter that stays UNCHANGED after the fix is what names the bug. B25: a file-static "current device" pointer in a process where overlays create devices too — diagnosed from the fact that four crash reports carried four DIFFERENT fault addresses, which is a use-after-free where one repeated offset would have been a null deref. ⭐ Read B25's *Verify* section even if you never meet this bug: it is the worked example of confirming a mechanism from ONE user's log, on a machine you cannot reproduce on — by timing (the log ends 1 ms after the only event that arms the only dereference), and of the two ways the confirming instrument lied first. A LIVE-SET counter cannot see CHURN, and a true negative from a machine that never had the disease is not evidence against the defect.**
@@ -182,6 +183,11 @@ the tell — always log the denominator, not just your computed value).
 **Fix:** sampler-upgrade hook with bias ramp `-3*(1 - clamp(render_h/output_h, .5, 1))`;
 register the creation hook unconditionally at DLL attach. Too far negative = shimmer.
 **Verify:** user-visible texture sharpening at 50%; doesn't regress native (bias 0 at 100%).
+🔴 **CORRECTED (the ramp was replaced 2026-08-08, recorded here 2026-10-07):** use
+`log2(render/output) - 1` — NVIDIA's DLSS guide §3.5 and AMD's FSR docs give the same formula
+(−2.0 at 50%, −1.0 at DLAA), and Luma ships it as `SR::GetMipLODBias`. The ramp under-biased
+everywhere and pinned below 50%. Easing toward `log2(render/output)` is NVIDIA's documented answer
+to shimmer. `dx11-luma-integration.md` §4 Step 3.
 
 ## B10 — Fire/smoke/transparent particles ghost or reconstruct poorly
 
@@ -221,6 +227,26 @@ frames. Set expectations with the user explicitly (document it as a known limita
 burning rounds on it.
 
 ## B11 — Large fps loss ONLY when CPU-bound; GPU under-utilized; microstutter
+
+> 🔴 **CORRECTED 2026-10-07 — on native D3D11 this tax was NVIDIA's on-screen DLSS indicator.**
+> VERIFIED on the Luma port of AC Origins (native D3D11, `nvngx_dlss` 310.9.1, RTX 3090, driver
+> 616.64, preset K, 1720x720 → 3440x1440): with `HKLM\SOFTWARE\NVIDIA Corporation\Global\NGXCore`
+> `ShowDlssIndicator` ON, the NGX D3D11 evaluate cost 1.1 ms at a 160 fps cap and 4.9-5.7 ms in a
+> CPU-bound city (73-80 fps); with it OFF, 0.06-0.10 ms and 90-95 fps. Same build, same spot, ten
+> minutes apart (Luma ROADMAP runs F7/F8), and the OFF numbers match three earlier sessions (L1-L3)
+> that had it off. Ruled out on the way: feature level, input bind flags, FSR in the build, driver,
+> DLL, GPU clocks, presentation mode, RTSS, "Threaded optimization". Thrayant found it.
+>
+> **HYPOTHESIS:** every earlier measurement below — run 17 (native, 2026-08), Wildlands' 2.8 ms, the
+> DXVK D3D11-backend reading (its overlay was visibly on: "overlay reads D3D11 cubin") and the XeFG
+> D3D12 seam — was taken with the indicator on; none recorded its state.
+>
+> **Still true:** DXVK's *safe* Vulkan submit path costs ~5.4 ms in `FlushRenderingCommands` (a
+> DXVK CS-thread drain, nothing to do with NGX), and the async-submit bridge removes it.
+> **Withdrawn:** "structural / unfixable on native D3D11"; "the render thread's first submission
+> blocks against the queued-frame limit" as the explanation of NGX's cost (an interpretation fitted
+> to indicator-on data); "NGX drains the queue, so Reflex has nothing to do" (`reflex-injection` R11).
+> **Before measuring any upscaler CPU cost, read `ShowDlssIndicator` (0 = off) and log it.**
 
 **Symptom:** DLSS costs little when GPU-bound but 30%+ in CPU-bound areas; GPU and CPU both
 visibly under-maxed; stutter despite headroom.

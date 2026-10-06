@@ -358,6 +358,10 @@ Too much negative bias = shimmer. Textures only — does nothing for particles (
 Two independent taxes; measure before optimizing (`LUMA_PERF_COUNTERS` pattern in
 tools-reference.md):
 
+> 🔴 **CORRECTED 2026-10-07: Tax 1 was NVIDIA's on-screen DLSS indicator.** With
+> `ShowDlssIndicator` off, the native D3D11 evaluate costs 0.06-0.10 ms on Luma (ACO, RTX 3090);
+> on, 1-6 ms. Everything in Tax 1 below was measured with it on. See `bug-catalog.md` B11.
+
 **Tax 1 — NGX D3D11 evaluate internally syncs with the GPU.** Timer signature: per-evaluate cost
 scales with scene weight (1.2 ms light → 6 ms heavy = GPU-backlog-proportional). GPU-bound it
 hides in idle time; CPU-bound it collapses CPU/GPU pipelining (frame ≈ CPU+GPU instead of

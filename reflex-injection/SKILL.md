@@ -244,6 +244,12 @@ the queue drained. **The tax is already buying the benefit; Reflex arrives to fi
 Measured on ACO: total latency ≈ GPU busy time, **27–41 µs of CPU-side latency**, and Off / On /
 On+Boost within ~300 µs of one another.
 
+> 🔴 **CORRECTED 2026-10-07: that rendezvous was NVIDIA's on-screen DLSS indicator**
+> (`ShowDlssIndicator`, `dlss-modding` B11). With it off, the native D3D11 evaluate costs 0.06-0.10
+> ms and does not drain the queue, so the 27-41 µs reading (indicator very likely on) says nothing
+> about a normal player's machine. **Re-measure the pipeline depth with the indicator off before
+> concluding Reflex has nothing to do on a D3D11 + NGX stack.** The method above still stands.
+
 **Ship it anyway, default Off, and say so honestly** on the mod page — on a machine or scene where
 the balance differs it will do its job. What it must not do is claim a benefit the game cannot show,
 or cost frame rate.

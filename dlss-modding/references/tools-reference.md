@@ -199,3 +199,7 @@ you must build the sweep yourself — see B32. Swapping in the dev DLL works, bu
 Note also that the on-screen DLSS indicator overlay is a **registry** setting
 (`HKLM\SOFTWARE\NVIDIA Corporation\Global\NGXCore\ShowDlssIndicator`) and works on release DLLs —
 so "the user can see the DLSS overlay" is *not* evidence that they have the dev DLL.
+
+🔴 **And it is not free: on native D3D11 it costs 1-6 ms of CPU per evaluate** (VERIFIED 2026-10-07,
+`bug-catalog.md` B11). Read the value before any performance measurement and log it; the key's
+last-write time (`RegQueryInfoKey`) says when it was toggled.

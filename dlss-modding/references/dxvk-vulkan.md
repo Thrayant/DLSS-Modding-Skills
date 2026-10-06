@@ -12,6 +12,10 @@ Verbatim. These are the accreted one-paragraph summaries and corrections that us
 
 ## §0 Why DXVK at all — and when to recommend it
 
+> 🔴 **CORRECTED 2026-10-07: the CPU-cost argument below was NVIDIA's on-screen DLSS indicator.**
+> With `ShowDlssIndicator` off, native D3D11 NGX costs 0.06-0.10 ms (`bug-catalog.md` B11), so
+> DXVK is not a performance fix for DLSS. It is still the host for DLSS-G (`dlss-fg-modding`).
+
 NGX's D3D11 evaluate owns submission and internally GPU-syncs (bug B11): a structural CPU-bound
 performance killer that follows you onto DXVK's D3D11 too. The escape is NGX's **Vulkan**
 backend — evaluate only *records* into a command buffer you own — reachable from a D3D11 game by

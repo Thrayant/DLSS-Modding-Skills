@@ -25,7 +25,8 @@ the DLSS input contract, the failure-mode-names-the-input rule and the whole of
 machinery (`DrawStateStack`, `native_shaders_definitions`, the trace dump, the Vulkan interop) —
 translate those to that project's host rather than assuming they exist. Note also that its
 D3D11 evaluate pays the internal NGX sync (B11) *by design*; that is the price of not requiring
-DXVK, not a bug to fix.
+DXVK, not a bug to fix. 🔴 **CORRECTED 2026-10-07: that "sync" was NVIDIA's on-screen DLSS
+indicator (`ShowDlssIndicator`); with it off the native D3D11 evaluate costs 0.06-0.10 ms (B11).**
 
 **Scope: DLSS Super Resolution only.** Frame generation, HDR grading mods (RenoDX), and frame
 limiters are separate concerns. Do not blend them into this workflow even if they coexist in the
@@ -38,6 +39,9 @@ L), and the diagnosis lives there rather than here. One fact from it belongs in 
 working in *this* skill: **NGX's D3D11 evaluate already drains the render queue every frame (B11),
 which is precisely the job Reflex exists to do — so on a native-D3D11 stack Reflex will measure as
 doing almost nothing, and that is the expected result rather than a broken integration.**
+🔴 **CORRECTED 2026-10-07: that drain was the DLSS on-screen indicator's cost (B11). With the
+indicator off the evaluate does not wait on the GPU, so Reflex may have real work on these stacks;
+unmeasured.**
 
 ## File map (read on demand — do not preload everything)
 
@@ -186,6 +190,8 @@ in the playbook before designing, they are not optional. (→ playbook §4, cata
 **Phase 4 — Performance.** Measure CPU-bound cost with counters. Two known taxes with known
 fixes: NGX D3D11's internal GPU sync (structural — real fix is the Vulkan backend on DXVK) and
 framework per-draw hook overhead (fix: lean game-owned handlers). (→ playbook §5)
+🔴 **CORRECTED 2026-10-07: the first "tax" was the DLSS on-screen indicator; turn
+`ShowDlssIndicator` off before measuring anything (B11).**
 
 **Phase 5 — HDR.** Re-verify EVERYTHING: hashes, formats, linearity, composite pass. Assume
 nothing carries over from SDR until a trace proves it. (→ playbook §6, dxvk-vulkan §6)
@@ -314,7 +320,7 @@ measurement ("GPU is at 50%, we're not GPU-bound"), the theory is dead, immediat
 | **Transparents look BLOCKY (not ghosted), and much worse below 100% render scale** | ⭐ not a reconstruction failure, and **not simply a half-res buffer either** — 🔴 a half-SIZE target with 4x MSAA holds a FULL-resolution image (ACO: 860x360x4 samples = 1720x720 exactly, resolved by a de-interleave, not an upscale). Multiply by the sample count before diagnosing. The real defect is per-DRAW **shading rate**: draws lacking `dcl_input_ps ... sample` shade once per texel and scatter that colour to a 2x2 block. The game's particle setting cannot reach it (the resolve declares no cbuffer at all) | **B35** |
 | Fire/particles ghost | transparents have no MVs. The reactive-mask mitigation was RUN TO A VERDICT on ACO and **failed** — mask arrives, preset F consumes it, toggling it changes nothing, because the game does not mark its transparents in that texture. Check what the game's mask CONTAINS before planning around it | **B10** |
 | A tester reports "can't really tell / looks about the same" | not a null result — an **absent instrument**. Ask what it was compared against: the other cell live in the same session is a measurement, a memory of a previous launch is not. Make the variable hot-reloadable and re-run; it is cheaper than arguing about the result | **§16** |
-| Big CPU-bound fps loss | NGX D3D11 sync / framework draw hooks | B11/B12 |
+| Big CPU-bound fps loss, NGX evaluate 1-6 ms | **the DLSS on-screen indicator is on** (`ShowDlssIndicator`) — check it first; then framework draw hooks | B11/B12 |
 | HDR blown out + crushed blacks | presenter still SDR (FSE/colorspace chain) | B13 |
 | Crash at DLSS enable (DXVK) | five distinct causes, log-distinguishable | B14 |
 | DLSS grayed out (DXVK) | nvapi basename race | B15 |
@@ -359,7 +365,8 @@ machinery does not. Starting hypotheses (treat as unproven):
 - Injection host: ReShade addon events do cover DX12, or an OptiScaler-style swapper if the game
   already has *some* upscaler to impersonate.
 - NGX's native D3D12 backend only records into your command list — the D3D11 evaluate-sync
-  problem (B11) does not exist there, and no DXVK layer is needed.
+  problem (B11) does not exist there, and no DXVK layer is needed. 🔴 **CORRECTED 2026-10-07:
+  there is no D3D11 evaluate-sync problem to escape once the DLSS indicator is off (B11).**
 - Descriptor-heap-based binding means the DX11 tricks (PSGetShaderResources at draw time,
   SRV slot rebinding) need rethinking — state is not as introspectable at intercept time.
 Label any DX12 finding you establish as new verified ground truth and consider adding it here.
