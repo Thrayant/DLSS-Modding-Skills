@@ -211,8 +211,8 @@ not established.
 ## B15 — The game freezes in its first seconds after the old interpolator's DLL is removed
 
 - **Cause (VERIFIED by reading, 2026-09-14; the freeze was prevented, not observed):** retiring FSR
-  re-arms `fsr3-fg-modding` F3. That skill's F3 and `references/dxvk-integration.md` ("v3.2 — the timing
-  fix") hold the mechanism: FG mode hides DXVK's present-wait, present-id and swapchain-maintenance
+  re-arms `fsr3-fg-modding` F3. That skill's F3 and `references/dxvk-integration.md` §2 hold the
+  mechanism: FG mode hides DXVK's present-wait, present-id and swapchain-maintenance
   extensions, or DXVK waits on present fences the present path drops. F3's fix keyed FG mode on the FSR
   DLL's presence beside the shim. So removing that DLL, even after nothing loads it, turns FG mode off,
   and the v2 path still presents with `pNext: (none)`.
