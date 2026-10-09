@@ -58,7 +58,7 @@ keys (DXVK) or for your own build marker (`grep -aoE 'built [A-Z][a-z]{2} [ 0-9]
 - **Per-thread CPU by start module:** `C:\Claude\Luma AC Origins DLSS & FSR\tools\thread_sampler.py
   <exe> <log> [interval]` — shows whether the driver's worker thread (`nvwgf2umx.dll`) runs.
 - **Presentation mode and per-frame waits:** PresentMon 2.x
-  (`C:\Claude\ExternalFrameLimiter\build\PresentMon-2.6.0-x64.exe --process_name <exe>
+  (`C:\Claude\FrameLimiter\Binaries\tools\PresentMon-2.6.0-x64.exe --process_name <exe>
   --output_file x.csv --terminate_on_proc_exit`): PresentMode, MsInPresentAPI, CPU busy/wait, GPU
   busy/latency.
 - **GPU state:** `nvidia-smi --query-gpu=timestamp,pstate,clocks.gr,power.draw,utilization.gpu
