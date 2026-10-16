@@ -1,6 +1,6 @@
 # Bug catalogue — DLSS-G retrofit (NGX direct, Vulkan / DXVK, SM86)
 
-Distilled from Assassin's Creed Origins, builds S6-001 to S6-029 (2026-09-09 to 2026-09-14). Numbers are
+Distilled from Assassin's Creed Origins, builds S6-001 to S6-033 (2026-09-09 to 2026-10-16). Numbers are
 never reused. Each entry: **Symptom**, **Cause**, **How it was found**, **Fix**, **Verify**. VERIFIED
 means measured (date and build or harness run given); HYPOTHESIS means not run; OPEN means the cause is
 not established.
@@ -30,6 +30,7 @@ not established.
 | a launch recorder shows zero parameter bytes | B19 |
 | a weight tensor fails its hash | B20 |
 | an HDR conversion test fails on a few very bright channels | B21 |
+| a newer runtime (310.9.16, upstream 0.4.0) refuses the create on Ampere + Vulkan with `0xBAD00002` | B22 |
 
 ## B1 — The game dies (or faults under a guard) at the first DLSS-G create through the sm86 proxy on Vulkan
 
@@ -72,6 +73,8 @@ not established.
 - **Fix:** one feature per back-buffer size and format, never released before shutdown; other sizes are
   declined (`feature-size`).
 - **Verify:** memory is flat across a session.
+- **310.1 only.** 310.9.16 (upstream 0.4.0) returns its memory on release: five 3440x1440 cycles end at the
+  same 92.9 MB (VERIFIED 2026-10-16, harness). Re-create it instead of declining (`live-integration.md` §10).
 
 ## B4 — One long hitch the first time DLSS-G evaluates in game
 
@@ -275,3 +278,17 @@ not established.
   allowed less than 1.5 steps.
 - **Fix:** a tolerance of two half steps plus float32 precision of the largest term.
 - **Verify:** 0 of 14,860,800 channels outside on both paths.
+
+## B22 — DLSS-G 310.9.16 refuses the create on Ampere + Vulkan with `0xBAD00002`
+
+- **Symptom:** with upstream 0.4.0 installed, capability reads `FrameGeneration.Available=1`, then
+  `NGX_VK_CREATE_DLSSG -> PlatformError (0xBAD00002)` in ~2 ms. No fault (contrast B1). NGX's own log:
+  `NGXCubinVulkan::CreateKernel: vkCreateCuModuleNVX() for Kernel_BlendCandidatesFused failed -3`.
+- **Cause (VERIFIED 2026-10-16, harness):** 310.9.16's image kernels are sm_89 cubins and sm_89 / sm_120
+  PTX; upstream substitutes them only through its NvAPI (D3D12) hooks. Its frame-generation route does not
+  cover Vulkan.
+- **How it was found:** the harness with `-TraceVulkan` and NGX's log routed to the harness log.
+- **Fix:** the kernel-pack bridge (`ampere-sm86.md`, 0.4.0 item 3): substitute the pack's stock sm_86
+  cubin for every blob the manifest names, keyed by the blob's SHA-256 and size.
+- **Verify:** create `Success` in ~36 ms, `substitutions 26, passthrough 108`; generated centroids at the
+  expected midpoints.

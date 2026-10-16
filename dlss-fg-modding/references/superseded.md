@@ -19,3 +19,5 @@ What this skill once said, and the run that replaced it. The other files state o
 | "four mutexes and a heap node" are the observer's remaining cost | S6-029: lock contention, not work; per-context slots cut it 19x under threads |
 | graph `filter` 0 = NEAREST, 2 = LINEAR; identity keyed per slot; matrices only in the frame phase | B7, B6, B9 |
 | `FgBackend` was planned and never implemented | implemented at S6-015, then deleted with the second generator at S6-031 |
+| after 0.3.x a newer DLSS-G model is LESS reachable, because upstream stopped publishing the dispatch graph | 0.4.0 (2026-10-16, harness): NVIDIA's own 310.9.16 evaluate runs on Vulkan once its image kernels are substituted from upstream's pack by blob hash; no graph needed (`ampere-sm86.md` 0.4.0) |
+| one DLSS-G feature per size and format, never released (B3) — as a general rule | 310.1-specific: 310.9.16 returns its memory on release, so it is re-created on format, size and preset changes (`live-integration.md` §10) |

@@ -38,6 +38,13 @@ NGX_VK_CREATE_DLSSG(cmd, creationNodeMask=1, visibilityNodeMask=1, &handle, para
   `DLSSG.UserInterfaceRecompositionEnabled` (needs hudless + UI/UIAlpha at evaluate),
   `DLSSG.AsyncCreateEnabled`, `DLSSG.Width/Height` (override the generic ones),
   `DLSSG.InternalWidth/Height`, `DLSSG.DynamicResolution`.
+- **310.9.16 additions (VERIFIED 2026-10-16, harness):** `DLSSG.LiteCandidateBlendingEnabled` = 1 is
+  **preset C (FG Lite)** — a generated frame skips the DL2 network for `Kernel_BlendCandidatesFGLite`, -38%
+  GPU on a 3090; it is read at create, so a change means a new feature. 310.9.16 logs a deprecation warning
+  for the generic `Width/Height` the Vulkan helper writes: set `DLSSG.Width/Height` too. The "render
+  preset" A/B is one boolean, UI recomposition; inside CreateFeature the driver's preset (DRS
+  `0x10E41DF1`, which `= 3` also selects Lite) outranks the game's `DLSSG.UserInterfaceRecompositionEnabled`,
+  which outranks the default (upstream's disassembly of the resolver, not re-derived here).
 - The Vulkan helper `NGX_VK_CREATE_DLSSG` forwards width, height and back-buffer format ONLY. Unlike the
   D3D helper it never passes `RenderWidth`, `InternalWidth` or `DynamicResolution`: the render size
   arrives per evaluate from the subrects.
@@ -48,7 +55,7 @@ NGX_VK_CREATE_DLSSG(cmd, creationNodeMask=1, visibilityNodeMask=1, &handle, para
   unsuitable. VERIFIED 2026-09-10/14: through the SM86 bridge B8G8R8A8, A2B10G10R10 and FP16 all create;
   R8G8B8A8 and A2B10G10R10 evaluate (FP16 never evaluated); HDR goes through an HDR10 encode (`hdr.md`).
 - VRAM: guide ~272 MB 1080p, 489 MB 1440p, 725 MB 4K (`NGX_VK_ESTIMATE_VRAM_DLSSG`). VERIFIED on 310.1 +
-  SM86: ~500 MB per 3440x1440 feature, not returned on release (`bug-catalog.md` B3).
+  SM86: ~500 MB per 3440x1440 feature, not returned on release (`bug-catalog.md` B3). 310.9.16 returns it.
 
 ## Evaluate (one call per generated frame)
 

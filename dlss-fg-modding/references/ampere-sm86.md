@@ -5,12 +5,62 @@ Source: https://github.com/sdli1995/dlssg_for_sm86 (first release 2026-09-07; RE
 
 ## Digest
 
-- Newest: **"Upstream 0.3.0-0.3.3" (VERIFIED 2026-09-17)** — a rebuilt "bit-identical" kernel set that
+- Newest: **"Upstream 0.4.0: runtime 310.9.16 on Vulkan through a kernel-pack bridge" (VERIFIED offline
+  2026-10-16; the worked example's S6-033 deployed, NOT RUN in game)** — the release that made a newer
+  model reachable again: a resource-only kernel pack with a JSON manifest keyed by blob hash, preset C
+  (FG Lite, -38%), memory freed on release, and INT8 super resolution that engages only on HDR input.
+- Then "Upstream 0.3.0-0.3.3" (VERIFIED 2026-09-17) — a rebuilt "bit-identical" kernel set that
   widens nothing, the architecture spoof explained, and the graph dependency that got fragile. Then "The
   Vulkan kernel bridge" (VERIFIED 2026-09-10, the fix for the create fault), "Upstream and forks" (read
   2026-09-10/12), "Optimized 0.2.4 kernels: exactly one is portable" (VERIFIED 2026-09-12).
-- The 0.3.x section's last finding: a newer model is now HARDER to adopt than in September, because
-  upstream stopped publishing the dispatch graph.
+- A newer model needs no published dispatch graph: run NVIDIA's own evaluate on the newer runtime and
+  substitute only its kernel modules, by blob identity, from upstream's pack. The 0.2.4 graph matters only
+  to an executor of the 310.1 model.
+
+## Upstream 0.4.0: runtime 310.9.16 on Vulkan through a kernel-pack bridge — VERIFIED offline 2026-10-16
+
+Released 2026-10-14. Audited as data, then run in the worked example's harness against a copy of the
+package (RTX 3090, driver 616.64, 3440x1440). Record: the worked example's
+`docs/DLSSG-UPSTREAM-2026-10-16.md`; the build that uses it is S6-033 (deployed, not yet run in game).
+
+1. **The layout is what made it usable.** The proxy (`version.dll`, 853 KB, self-signed, Defender scans it
+   clean — unlike 0.1.0) loads files from `dlssg_sm86\`: `runtime\nvngx_dlssg.dll` (NVIDIA 310.9.16,
+   `cadee1aa…`), `backend\sm86_backend.dll`, and `kernels\fg_kernels.dll`, a **resource-only DLL whose
+   `MANIFEST` (JSON) lists every runtime kernel by `blob_sha256` + `blob_bytes`** with its stock sm_86 cubin
+   and PTX resource ids. No private RVA table, no graph. `sr\` holds the INT8 super-resolution route
+   (item 6); `xefg\` a D3D12-only XeSS engine.
+2. **On Vulkan the 310.9.16 create fails CLEANLY, not with B1's fault:** `0xBAD00002` in 2.4 ms, NGX's log
+   `vkCreateCuModuleNVX() for Kernel_BlendCandidatesFused failed -3` (sm_89 / sm_120 blobs). Upstream says
+   its frame-generation route is D3D12-only: its substitution rides NvAPI's `CreateCuModule` hooks.
+3. **The bridge:** intercept `vkCreateCuModuleNVX` at the same proc-address seam as S6-005, hash the blob
+   the runtime submits (only when `dataSize` matches a manifest size), substitute the pack's sm_86 cubin
+   (PTX if the driver refuses a cubin). Hash-pin the pack; check every image against the manifest's size
+   and SHA-256 before the first create; map the pack with `LOAD_LIBRARY_AS_DATAFILE_EXCLUSIVE |
+   LOAD_LIBRARY_AS_IMAGE_RESOURCE`. Result: create 36 ms, **26 substitutions, 108 passthrough** — NGX's
+   Vulkan path reports the real architecture (`NGXCubinGeneric::SetGPUArch m_gpuArch = 0x170`), so the
+   runtime picks its own sm_86 network class and only the image kernels need replacing. Worked example:
+   `src/dlssg_sm86_pack_vk.h`.
+4. **Correct:** synthetic centroids 243.47 / 251.48 / 259.40 against 243.5 / 251.5 / 259.5; the S6-007
+   world clip and its HDR10 version evaluate `Success` and look right; the live input form (raw R16G16 UV,
+   `mvecScale -1`, separate hudless) is **bit-identical** to the R32G32-pixel form, and a negated-motion
+   poison arm differs on 314k-435k pixels per frame. This is upstream's **tier 0** (stock numerics,
+   bit-identical to NVIDIA): its speed tiers 1-3 are launch-level fusions behind the same NvAPI hooks.
+5. **Cost and presets** (32-cycle replay, min ms per generated frame, same session): 310.1 snippet
+   3.41-3.43; 310.9.16 default 3.26-3.43; **preset C 2.09-2.12 (-38%)**. Preset C is a create-time runtime
+   parameter, `DLSSG.LiteCandidateBlendingEnabled=1` (`ngx-dlssg-contract.md`). Preset B is UI recomposition
+   and needs a UI plane. **Memory is returned on release** (five 3440x1440 cycles back to the same 92.9 MB,
+   with or without `FreeMemOnReleaseFeature`), so B3 is 310.1's and the feature may be re-created on a format,
+   size or preset change (`live-integration.md` §10). A re-create costs ~190-210 ms of CPU.
+6. **INT8 super resolution** (`[SuperResolution] Mode` in `dlssg_sm86.ini`, read at proxy start: `Off`,
+   `On`, `M-INT8`/`L-INT8`, `M-FP16`/`L-FP16` as the same-runtime control) **engages on an NGX Vulkan SR
+   call** — it swaps in NVIDIA's 310.7.129 and patches that snippet's Vulkan entry-point table. 1720x720 →
+   3440x1440: M 2.997 → 2.427 ms (-19%), L 3.690 → 3.184 ms (-14%); K is untouched (1.565 ms). **It runs only
+   for HDR input** (`IsHDR` + FP16): LDR input is a different family (`mvlo_ldr`, its own folded first layer)
+   that upstream never calibrated INT8 scales for, and it refuses it by design. A game whose TAA runs after
+   tonemapping (Origins in SDR) gets the FP16 path under every mode.
+7. **`[Compatibility] SpoofArchToGame=0`** is safe and recommended for a direct-NGX mod: that redirect makes
+   `nvapi64.dll` report Blackwell to the GAME for Streamline 2.x; DLSS-G creates and generates identically
+   without it (verified offline).
 
 ## What it is
 
@@ -187,15 +237,14 @@ the order matters: the one that changed our repo is the last.**
    `NVSDK_NGX_GetGPUArchitecture` **exported by the snippet** — so the fix for a real gate is to make that
    export report the PHYSICAL architecture, which is what the proxy does. Useless to a direct-NGX caller
    with no Streamline; valuable as confirmation of which gate is which.
-4. 🔴 **A newer model is now LESS reachable, and the schedule you already run may be, too.** 0.3.0 reverted
-   from a self-built NGX host to proxying NVIDIA's own scheduler, so **no 0.3.x release carries a dispatch
-   graph** — two RCDATA resources per proxy, `{runtime PE, backend PE}`, where 0.2.4 carried the model
-   payload, the weight manifest and the complete graph. If your executor reads the graph from that asset at
-   runtime (the worked example does, per create), its only sources are the user's installed copy and an
-   `archive/` path in a repo whose owner has declared the work finished. **Verify the recovery path by
+4. **No 0.3.x release carries a dispatch graph, so an executor of the 310.1 model depends on an archived
+   asset.** 0.3.0 reverted from a self-built NGX host to proxying NVIDIA's own scheduler: two RCDATA
+   resources per proxy, `{runtime PE, backend PE}`, where 0.2.4 carried the model payload, the weight
+   manifest and the complete graph. If your executor reads the graph from that asset at runtime, its only
+   sources are the user's installed copy and an `archive/` path upstream. **Verify the recovery path by
    downloading it and comparing hashes, name it in the failure message, and record it as a first-class row
-   in the versions doc.** Also: 310.9's stock image kernels are sm_89 and cannot be created on Ampere at
-   all, so a newer runtime needs upstream's replacement images as well as its schedule.
+   in the versions doc.** 310.9's stock image kernels are sm_89 and cannot be created on Ampere, so a newer
+   runtime needs upstream's replacement images — which 0.4.0 ships as a separate pack (section above).
 
-Upstream has also stated Vulkan support will not continue ("the wrapper layer's own compatibility is the
-limit"), so a Vulkan route is now single-implementation again.
+Upstream has stated its frame-generation route will not support Vulkan; the Vulkan route is the caller's
+own bridge, as it was for 310.1.

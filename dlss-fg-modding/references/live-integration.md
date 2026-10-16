@@ -10,8 +10,10 @@ changes around it. Project records: `docs/DLSSG-STAGE-D.md`, `DLSSG-STAGE-E.md`,
 
 - §1 the offline answers to settle before any live evaluate; §2 threads and locks; §3 the create.
 - §4 one evaluate; §5 resets, records and the validity flag; §6 putting the frame on screen.
-- §7 stopping the old interpolator's work; §8 retiring its runtime and its files; **§9 removing its
-  code, and the three couplings the present path cannot lose (newest, 2026-09-17)**.
+- §7 stopping the old interpolator's work; §8 retiring its runtime and its files; §9 removing its
+  code, and the three couplings the present path cannot lose.
+- **§10 (newest, 2026-10-16): moving to a newer runtime — detection, re-creating the feature, preset C,
+  and the player's DLSS / FG switches. Deployed, not yet run in game.**
 
 ## §1. Settle these offline first — VERIFIED 2026-09-11 (harness, 310.1 + SM86 bridge, Stage D)
 
@@ -173,3 +175,34 @@ resolves 8 surfaces instead of 9.
 **Keep the attribution.** The old vendor's licence notice stays if any of your own code reimplements
 their algorithm — here `rcas.hlsl` is our HLSL of AMD's RCAS, so AMD's MIT notice was retitled, not
 dropped.
+
+## §10. Moving to a newer runtime, re-creating the feature, and player switches — HYPOTHESIS in game (S6-033, deployed 2026-10-16, not yet run); the offline parts VERIFIED
+
+The worked example moved from 310.1 (its own graph executor) to 310.9.16 (NVIDIA's evaluate, upstream
+0.4.0, `ampere-sm86.md`). What the move needed around the adapter:
+
+1. **Detect the runtime; do not configure it.** Which `nvngx_dlssg.dll` NGX loads is decided by the proxy
+   the user installed, and it is in the process from the capability query on. At the first create, hash the
+   loaded module's file and arm the matching kernel bridge. Both bridges hang off the one proc-address seam
+   NGX was initialised with, so the wrapper must dispatch at call time (the pack bridge when armed, else the
+   RVA bridge). Keys that belong to the old runtime's path (executor, native kernel, multiplier) stand down,
+   and so does the executor itself — re-check on every device configure, or a second device brings it back.
+2. **Re-create instead of declining, where the runtime frees memory.** On 310.9.16 (B3 does not apply) the
+   feature follows a format change (SDR → HDR seconds after start, the player's HDR toggle), a back-buffer
+   size change and a preset change. Before the release, wait every SUBMITTED record's fence (at most the
+   present ring's buffers, one frame of GPU work), settle all records (unsubmitted ones never ran), then
+   release, destroy the feature's images, reset history; the next evaluate creates afresh from a reset.
+   Do it on the evaluating thread under the module mutex; never wait a fence the present path has not
+   submitted. Cost: ~0.2 s once per change.
+3. **Preset C is a create parameter** (`ngx-dlssg-contract.md`), so the overlay control only stores the
+   choice; the evaluate path compares it with the feature's and re-creates.
+4. **A player's FG switch belongs at the point a menu frame passes through:** after the pending-evaluate
+   flag is consumed, before any acquire, counted in the coverage line so the decline sum still closes. The
+   packet ring supersedes the unconsumed packets; the first frame back is a `gap` reset. Skip the hudless
+   producer while it is off. FG needs the SR evaluate's inputs, so the SR switch implies FG off.
+5. **A pass-through present on the FG swapchain must wait for a queued real frame** (`fsr3-fg-modding`'s
+   presenter thread): otherwise every hand-over from generated pairs to pass-through (menus, the FG switch,
+   a skipped acquire) can present frame N+1 before the presenter's paced frame N. The bounded idle-wait the
+   generated path already uses (half a frame, <= 8 ms, only while an item is pending) is enough.
+
+Record: the worked example's `docs/DECISIONS.md` §21 and `docs/S6-033-RUN.md` (the decision table).
