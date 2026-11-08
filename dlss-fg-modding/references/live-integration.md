@@ -244,6 +244,13 @@ below became, and the four places it had to differ:
   `generatedImages[0]` as the output. Skipped: a harness for this stage — the ABI's own mechanics are
   qualified by ZenNV's `verify-fg.py`; the new part needs the whole stack.
 
+**Measured cost of the bridge (run 37, WinNV):** ABI v1 admits ONE group in flight — the next
+`acquireNextImage` waits until the previous group (generated + real) has been displayed. With FG on, the
+game's Present was held 5.7-7.9 ms and its own frame went from ~14.9 to 17.4-20.0 ms, so the output is
+~1.6x, not 2x, at a ~67 fps base. A deeper queue would need the ABI to change (ZenNV's side). The
+worked example PARKED this line on 2026-11-08 (branch `experimental/zennv-native-fg`) and went back to
+its shipped 310.1 build on DXVK 2.5.3.
+
 **The port, as mapped before it was built:**
 
 | the v2 present path today | under WinNV's ABI |
