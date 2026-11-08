@@ -94,7 +94,7 @@ description: Retrofitting NVIDIA DLSS Frame Generation (DLSS-G / DLFG) into a ga
 | camera matrices wrong or missing, or observation costs ms of CPU | `camera-observation.md` §1-§3, §7 |
 | inputs from the wrong frame, a present showing another frame's packet | `frame-association.md` §4-§5 |
 | a kernel swap "identical", or porting upstream's speedups | `methodology.md` §5, `ampere-sm86.md` |
-| "upstream has updated, port it" / a newer DLSS-G model / the graph asset missing | `ampere-sm86.md` "Upstream 0.4.0" first, then "0.3.0-0.3.3" |
+| "upstream has updated, port it" / a newer DLSS-G model / the graph asset missing | `ampere-sm86.md` "Upstream 0.4.1", "0.4.0", then "0.3.0-0.3.3" |
 | a GPU saving invisible in fps | `methodology.md` §7 |
 | fps doubles with FG, motion no smoother, player at 100% (DLAA) | B23 — read `dlssg N`, not the fps counter |
 | FG never runs on DXVK ZenNV / WinNV (native DXGI presenter), or porting FG to WinNV's provider ABI | B24, `live-integration.md` §11 (built S6-038) |
@@ -110,7 +110,7 @@ description: Retrofitting NVIDIA DLSS Frame Generation (DLSS-G / DLFG) into a ga
 | `references/methodology.md` | Planning any step: the rules that took DLSS-G from a faulting create to 2X on screen, HDR, and the old interpolator gone. §4-§7 first, §12 before any cleanup; §1-§3 are the original design facts. |
 | `references/bug-catalog.md` | Before diagnosing any symptom: B1-B26, symptom → cause → evidence → fix → verify. |
 | `references/ngx-dlssg-contract.md` | Writing the create or evaluate call: every parameter from the 310.6 headers, what 310.1 actually does with each input, and 310.9.16's additions (preset C). |
-| `references/ampere-sm86.md` | RTX 30-series: upstream 0.4.0 and its kernel pack (newest), the proxy, the Defender finding, the Vulkan kernel bridges, upstream and forks, the one portable 0.2.4 kernel, INT8 SR. |
+| `references/ampere-sm86.md` | RTX 30-series: upstream 0.4.1 (newest) and 0.4.0 and their kernel packs, the proxy, the Defender finding, the Vulkan kernel bridges, upstream and forks, the one portable 0.2.4 kernel, INT8 SR. |
 | `references/camera-observation.md` | Camera matrices from a deferred-context D3D11 game: context identity, vtable hooks, shadow maps, contention (§7), conversion (§8). Read §1-§2 first. |
 | `references/frame-association.md` | Proving camera, depth, motion, hudless and back buffer belong to one frame for a present-time evaluate: the packet ring and queue order. |
 | `references/live-integration.md` | The live adapter: offline answers first, locks, the create, one evaluate, resets and records, on screen, retiring the old interpolator and then deleting it (§9), moving to a newer runtime with re-creation and switches (§10), DXVK ZenNV's two presenters and the WinNV frame-generation ABI port (§11). |

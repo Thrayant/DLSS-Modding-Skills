@@ -17,6 +17,26 @@ Source: https://github.com/sdli1995/dlssg_for_sm86 (first release 2026-09-07; RE
   substitute only its kernel modules, by blob identity, from upstream's pack. The 0.2.4 graph matters only
   to an executor of the 310.1 model.
 
+## Upstream 0.4.1: a rebuilt pack and new INI vocabulary, the same DLSS-G — VERIFIED offline 2026-11-08
+
+Released 2026-10-27 (`gh release download 0.4.1 -R sdli1995/dlssg_for_sm86`; Defender clean). Ported in the
+worked example as S6-042 (`docs/DECISIONS.md` §30); what a port has to touch:
+- **The DLSS-G runtime is byte-identical** (310.9.16, `cadee1aa`). The kernel pack is REBUILT (`f59a45a0`):
+  same MANIFEST schema, model, runtime hash and 71 kernel blobs, 44 of 142 sm_86 images rebuilt. A bridge
+  that pins the pack hash refuses it - DLSS-G then never creates. Accept both audited packs and keep
+  checking every image against the manifest. In the harness: 26 substitutions, 0 refusals, generated
+  frames BIT-IDENTICAL to 0.4.0's, the same cost (minima 3.28 ms per generated frame at 3440x1440).
+- **`[SuperResolution] Mode` is explicit presets**: `M-INT8` / `L-INT8` / `M-FP16` / `L-FP16`; 0.4.0's `On`
+  is invalid and leaves super resolution OFF. INT8 now pins a letter on every quality mode, like FP16 always
+  did. Its DLSS moved to 310.9.16 (0.4.0: 310.7.129) and the INT8 first-frame hitch is fixed upstream.
+  INT8 still runs on the Vulkan route: preset M HDR -19% (2.41 vs 2.98 ms), upstream's log names the INT8
+  kernels (`sr_vk_install`).
+- **`[DLSSG] Preset` is A / B / C** (`Auto` gone). B = UI recomposition
+  (`DLSSG.UserInterfaceRecompositionEnabled`), a no-op without a `DLSSG.UI` plane in the evaluate.
+- XeSS-FG multi-frame and its tensor-core runner are D3D12-only; a hard R580 driver floor.
+- An installer that backs up "the legacy proxy" before installing must recognise BOTH 0.4.x sets, or a
+  0.4.0 -> 0.4.1 switch backs up 0.4.0 where a later restore expects the legacy proxy.
+
 ## Upstream 0.4.0: runtime 310.9.16 on Vulkan through a kernel-pack bridge — VERIFIED offline 2026-10-16
 
 Released 2026-10-14. Audited as data, then run in the worked example's harness against a copy of the
