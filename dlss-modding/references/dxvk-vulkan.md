@@ -87,14 +87,19 @@ Intermittent crash + recent change = false conviction; demand several runs per c
   the lock). HYPOTHESIS for those versions; mechanism CONFIRMED on 3.1.1. 3.0.x also had vertex spikes
   below 100% on vanilla (new compiler + descriptor heap on NVIDIA ≥595.84). dxvk#5356 was AMD-only.
 - **DXVK ZenNV (3.1.1 + WinNV), 2026-11:** NGX Vulkan SR runs on it (Wildlands, IWinNVVulkanInterop;
-  ACO DXVK S6-036 with the B39 guard, not yet run). What 3.1 changed under a mod:
+  ACO DXVK: S6-036 launched with the B39 guard, then faulted at DLSS's first frame = B41; S6-037 fixes
+  it, not yet run). What 3.1 changed under a mod:
   - `dxgi.numBackBuffers` is gone: the Vulkan swapchain is the surface minimum + 1 (3 on NVIDIA). A
     present-doubling path must raise `minImageCount` itself (the shim, at `vkCreateSwapchainKHR`).
   - Present extensions come in KHR/second versions (`VK_KHR_swapchain_maintenance1`, `present_id2`,
     `present_wait2`): a strip list written for 2.5.3 misses them (`dlss-fg-modding` live-integration §11).
   - NVX + push_descriptor are enabled by DXVK only with `dxvk.enableVulkanInterop = True` (ZenNV) — the
-    shim's injection stays the backstop; the descriptor heap is on by default on NVIDIA ≥ 595.84 and
-    NGX coexists with it.
+    shim's injection stays the backstop.
+  - **The descriptor heap (`VK_EXT_descriptor_heap`) is DXVK's binding model on NVIDIA ≥ 595.84**
+    (`Binding model: Descriptor heap` at DXVK log level info). NGX's CUDA kernels index the
+    driver-managed heap, so a direct-Vulkan NGX caller must bind one real empty legacy descriptor set
+    before every NGX call / CUDA launch it records, or DLSS reads DXVK's heap: black offline, a GPU
+    fault in game (B41). DXVK does this itself only for CUDA work IT records.
   - The logger opens its file at the first message at or above the level, relative to the CURRENT
     DIRECTORY: under the ReShade fork (DXVK_LOG_LEVEL=error) a clean session writes no DXVK log at all.
 - `dxvk.conf` accepts unknown keys silently and keys change between versions: grep the binary

@@ -129,6 +129,7 @@ Conventions that are routinely wrong:
 | DXVK: black screen, zero presents, layered present method | driver deadlock, not your mod | B33 |
 | DXVK ≥ 2.7 / 3.x under ReShade: game gone silently, log stops at the first VkImage lookup | `GetVulkanImageInfo` × ReShade's GetDevice hook | B39 |
 | HDR dark / blown out whatever DLSS and the scale do (DXVK) | Windows HDR off while DXVK's Vulkan path claims HDR — read Windows' state first | B40 |
+| DXVK 3.x: black screen / GPU fault (nvlddmkm 153, device lost) right after DLSS's first frame; offline DLSS output all black | NGX in your own command buffer reads DXVK's descriptor heap | B41 |
 | DXVK ZenNV / WinNV: frame generation or a present hook never runs | native DXGI presenter, no VkSwapchain | `dxvk-vulkan.md` §12 |
 | "the fix didn't work" | stale binary, untaken copy, stale release package | B16 |
 | "hang" | classify it first: a GPU device loss looks identical | methodology §18 |
@@ -139,7 +140,7 @@ Conventions that are routinely wrong:
 | file | read it when |
 |---|---|
 | `references/integration.md` | doing the integration: recon, TAA replacement, inputs, upscaling takeover, performance, HDR, ship; FSR 3.1 through Luma (§8) |
-| `references/bug-catalog.md` | any symptom: B1-B40, symptom → cause → fix → verify |
+| `references/bug-catalog.md` | any symptom: B1-B41, symptom → cause → fix → verify |
 | `references/methodology.md` | designing a run, reading logs, porting (§21), crashes you cannot reproduce (§20), instruments that lie (§17, §22, §27-§28) |
 | `references/dxvk-vulkan.md` | the game runs on DXVK: load chain, vulkan-1 shim, NGX Vulkan backend, async submit, FSE/VRR/HDR trade, DXVK 3.1 changes, ZenNV's native presenter (§12) |
 | `references/tools-reference.md` | concrete commands: shader extraction, disassembly, DLL forensics, builds, crash/hang capture, the DLSS SDK docs |

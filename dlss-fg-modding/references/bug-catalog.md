@@ -326,7 +326,7 @@ not established.
 - **Verify:** `swapchain: presented by DXVK ZenNV's NATIVE DXGI presenter` and a greyed FG control; with
   `vulkan`, `v2: riding real swapchain … (4 images …)`.
 
-## B25 — DXVK 3.x under a present-doubling path: three things that break before anything is seen
+## B25 — DXVK 3.x under a present-doubling path: four things that break before anything is seen
 
 - **Status: prevented, not observed** (S6-035, 2026-11-08, read in ZenNV 3.1.1's source; the run that
   would show them crashed earlier on `dlss-modding` B39).
@@ -340,5 +340,10 @@ not established.
   Present doubling needs two spares (ACQ-TIMEOUT ~1 in 350 at 3): raise `minImageCount` to 4 in the
   shim's `vkCreateSwapchainKHR`, with the same revert-and-retry as every other override.
 - **3. Every `GetVulkanImageInfo` under ReShade** — `dlss-modding` B39; the hudless producer is the first caller.
+- **4. The descriptor heap** (added S6-037): DXVK ≥ 3.0 binds `VK_EXT_descriptor_heap` on NVIDIA ≥ 595.84, and
+  CUDA work in your own command buffer then indexes DXVK's heap — `dlss-modding` B41, OBSERVED for DLSS SR (black
+  offline, a GPU fault in game). The DLSS-G create, the per-present evaluate and the graph executor's
+  `vkCmdCuLaunchKernelNVX` are the same class: bind one empty legacy descriptor set before them (ACO DXVK
+  `dlssg_live_vk.cpp`, `src/vk_driver_descriptor_heap.h`). Prevented, not observed for DLSS-G.
 - **Verify:** shim `minImageCount: DXVK asked for 3 -> RAISED TO 4`, no `<<STRIPPED-EXT>>` line,
   `v2: riding real swapchain … (4 images …)`.

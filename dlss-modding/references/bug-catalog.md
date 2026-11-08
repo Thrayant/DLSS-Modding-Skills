@@ -1,4 +1,4 @@
-# DLSS SR bug catalogue — B1-B40
+# DLSS SR bug catalogue — B1-B41
 
 Every entry was hit and root-caused on a shipped integration (ACO unless stated). Numbers are never
 reused. Format: **Symptom · Cause · Found by · Fix · Verify.** The physics (resource reuse,
@@ -8,7 +8,7 @@ other costumes. If nothing matches, start a hypothesis ledger (methodology §7).
 ## Contents
 B1-B10 image · B11-B12 performance · B13 HDR on DXVK · B14-B18 DXVK and environment · B19-B24
 delivery and pairing · B25, B38 crashes · B26-B32 silent ports · B33 driver deadlock · B34 reset ·
-B35-B37 transparents and the edge smear · B39 DXVK ≥ 2.7 × ReShade crash · B40 HDR on an SDR desktop
+B35-B37 transparents and the edge smear · B39 DXVK ≥ 2.7 × ReShade crash · B40 HDR on an SDR desktop · B41 DXVK 3.x descriptor heap × NGX
 
 ---
 
@@ -307,7 +307,7 @@ what to look for.
   (game textures are queried too, so nothing may stay patched). Unidentifiable = refuse, never call.
   ACO DXVK `src/interop.cpp` `get_vulkan_image_info`.
 - **Verify:** the repro's three arms; in game, one `interop: GetVulkanImageInfo is guarded … -> 0x0`
-  line and no exit. In-game: HYPOTHESIS until the S6-036 run.
+  line and no exit. In game CONFIRMED 2026-11-08 18:20 (S6-036): that line, no exit — then B41.
 
 ## B40 — HDR "blown out / very dark" whatever DLSS and the render scale do (DXVK Vulkan present)
 - **Symptom:** the game's HDR looks wrong — dark, highlights clipped — with DLSS off, at any scale,
@@ -324,3 +324,28 @@ what to look for.
   event and warn in the overlay when the game is HDR on an SDR desktop (ACO DXVK `src/windows_hdr.*`).
 - **Verify:** `windows-hdr: … Windows HDR ON` and a correct picture; the overlay line appears when
   Windows HDR is turned off mid-game on the Vulkan path.
+
+## B41 — DXVK ≥ 3.0: black screen / GPU fault right after DLSS's first frame (descriptor heap)
+- **Symptom:** on DXVK 3.x (ZenNV 3.1.1) the game freezes to black within a second of the first DLSS
+  evaluate; `nvlddmkm` event 153 tens of ms after it, a second one ~2.3 s later, then
+  `VK_ERROR_DEVICE_LOST` (a vkQueueSubmit2 that blocked ~1.8 s); on the native presenter DXVK also logs
+  `WinNV: D3D12 device removed`. VK_EXT_device_fault has no record. After the loss the game cannot be
+  closed (Alt+F4 does nothing). Offline the same recording gives NO fault: every output pixel black.
+- **Cause (mechanism CONFIRMED offline 2026-11-08; in-game fault HYPOTHESIS until ACO DXVK S6-037
+  runs):** DXVK ≥ 3.0 binds its own `VK_EXT_descriptor_heap` heaps on NVIDIA driver ≥ 595.84.
+  NGX's CUDA kernels (and any `vkCmdCuLaunchKernelNVX`) index the DRIVER-MANAGED heap through
+  `vkGetImageViewHandleNVX` handles; recorded with no legacy descriptor binding, they read DXVK's heap.
+  DXVK switches back for CUDA work it records itself (`DxvkCommandList::prepareExternalDescriptorBindings`;
+  WinNV/ZenNV `docs/VULKAN-MOD-INTEROP.md`), not for a mod's own command buffer. 2.5.3 had no heap.
+- **Found by:** the GPU-error event's timing against the shim's `inject-ngx` breadcrumbs (29 ms), then
+  DXVK's source for its CUDA path, then a headless repro (`AC Origins DLSS (DXVK)\tools\descriptor-heap-test`:
+  ZenNV's DLLs, NGX DLSS 310.9.1 preset K in our own command buffer on DXVK's queue after DXVK's work).
+  Heap model as recorded: all black at DLAA and 50%, with and without waiting. One empty set bound first:
+  correct. Descriptor-buffer and legacy models: correct without it.
+- **Fix:** one real empty descriptor set with a matching pipeline layout per device, bound on the compute
+  bind point right before every NGX create/evaluate and CUDA launch you record (never a null layout —
+  it crashed NVIDIA's driver in WinNV's tests; never a zero-count bind). Harmless on the other models.
+  ACO DXVK `src/vk_driver_descriptor_heap.h`. Fallback without code: `dxvk.enableDescriptorHeap = False`
+  + `dxvk.enableDescriptorBuffer = False` (legacy model; costs DXVK's newer CPU path).
+- **Verify:** the repro's arms; in game `dlss/vk: driver descriptor heap bind READY`, no nvlddmkm 153
+  after the first evaluate, a correct picture at DLAA and below.
