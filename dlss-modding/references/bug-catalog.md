@@ -322,8 +322,15 @@ what to look for.
 - **Fix:** Windows HDR on (the player's Win+Alt+B), or a presenter that reports the truth: WinNV /
   ZenNV's native DXGI presenter does (`dxvk-vulkan.md` §12). Log Windows' state at every swapchain
   event and warn in the overlay when the game is HDR on an SDR desktop (ACO DXVK `src/windows_hdr.*`).
+- **Guard (ACO DXVK S6-041, verified headless):** DXVK reads its options once, at the game's first DXGI
+  factory, and the `DXVK_CONFIG` environment variable overrides dxvk.conf. A proxy DLL that loads before
+  d3d11 (ACO's dinput8 preload) reads every active display's advanced-colour state in its DllMain
+  (QueryDisplayConfig/DisplayConfigGetDeviceInfo, user32 as a STATIC import so it is initialised first)
+  and appends `dxgi.enableHDR = False` when none is in HDR: the game stays SDR instead of broken HDR.
+  `tools/hdr-output-probe` (IDXGIOutput6::GetDesc1 through a chosen dxgi.dll) showed DXVK 2.5.3's
+  luminance identical to Windows' (1405/911) - only the colour space lies.
 - **Verify:** `windows-hdr: … Windows HDR ON` and a correct picture; the overlay line appears when
-  Windows HDR is turned off mid-game on the Vulkan path.
+  Windows HDR is turned off mid-game on the Vulkan path; `hdr-guard:` names the launch decision.
 
 ## B41 — DXVK ≥ 3.0: black screen / GPU fault right after DLSS's first frame (descriptor heap)
 - **Symptom:** on DXVK 3.x (ZenNV 3.1.1) the game freezes to black within a second of the first DLSS

@@ -87,6 +87,11 @@ Per-frame `Opt_Eval_Params` the guide says "must be filled":
   `clipToLensClip` (identity without lens distortion), `clipToPrevClip`, `prevClipToClip`.
 - `cameraPos/Up/Right/Fwd`, `cameraNear/Far/FOV(radians, vertical)/AspectRatio`,
   `cameraPinholeOffset`.
+- **Preset B (310.9.x)** is one create-time boolean, `DLSSG.UserInterfaceRecompositionEnabled`
+  (upstream dlssg_for_sm86 0.4.0 `docs/ARCHITECTURE.md`, `INSTALL.en.md`): the HUD-less colour and a
+  separate "UI colour + alpha" plane (`DLSSG.UI`) are interpolated apart, so a static HUD is not dragged.
+  Without a UI plane in the evaluate it is a no-op (upstream logs `preset_ineffective`). Preset C =
+  `DLSSG.LiteCandidateBlendingEnabled`. 310.1 has neither.
 - `multiFrameCount` (1 = 2×) and `multiFrameIndex` (1..count), one evaluate per generated frame.
   VERIFIED (harness T2): 310.1 rejects any count above 1 with `InvalidParameter` (B5); multi-frame on
   that model comes from executing its graph (`graph-executor.md`).
