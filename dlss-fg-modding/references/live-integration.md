@@ -224,7 +224,27 @@ DXVK ZenNV (DXVK 3.1.1 + WinNV) can present two ways, chosen by `dxvk.windowsPre
    (`C:\Claude\DXVK ZenNV\docs\FRAME-GENERATION.md`, `include/winnv/winnv_frame_generation.h`). The
    worked example detects this presenter and turns FG off until the port exists.
 
-**The port, mapped (not built):**
+**Built in S6-038 (2026-11-08, not yet run)** — `src/fg_native.*` in the worked example; what the mapping
+below became, and the four places it had to differ:
+- **Creates leave the callback.** `RecordFrame` may not submit or wait, but a DLSS-G (re)create submits its
+  init command buffer and waits. The evaluate parks the request (`Inputs::defer_create`) and the game's
+  present thread runs it before the next Present, under DXVK's submission-queue lock (that thread shares
+  DXVK's queue; the v2 path never needed the lock because it submitted from DXVK's own thread).
+- **Fences become slot keys.** Everything keyed by the v2 present fence (packet leases, DLSS-G records) is
+  keyed `slot + 1`; WinNV reuses a slot only after its previous use completed, the promise a re-used v2
+  fence carried. "Is it done" and the re-create's wait read WinNV's completion timeline
+  (`vkGetSemaphoreCounterValue` / `vkWaitSemaphores`), never `vkGetFenceStatus` on a key.
+- **The packet is chosen by tag, not queue order.** `SetFrameGenerationFrameId(fg_frame_id)` on the present
+  thread names the SR evaluate of the frame being presented exactly; 0 when no evaluate ran since the last
+  Present. The frame id must still advance without a v2 swapchain (it had stopped there).
+- **DXVK's heap IS bound in this command buffer**, unlike the v2 path's own one: the empty legacy descriptor
+  set (`dlss-modding` B41) is not optional here. DXVK flushes the command list right after the callback.
+- Plus a full memory barrier at the top of `RecordFrame` (packet copies and hudless were written earlier on
+  the same queue), `realImage` passed as the back buffer in GENERAL (F8's present readback skipped), and
+  `generatedImages[0]` as the output. Skipped: a harness for this stage — the ABI's own mechanics are
+  qualified by ZenNV's `verify-fg.py`; the new part needs the whole stack.
+
+**The port, as mapped before it was built:**
 
 | the v2 present path today | under WinNV's ABI |
 |---|---|

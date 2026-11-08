@@ -323,8 +323,10 @@ not established.
   HDR/VRR), or port the present path to WinNV's frame-generation provider ABI (`live-integration.md`
   §11). The worked example (S6-036) detects the native presenter (`IDXGISwapChainWinNV` on the swapchain),
   turns FG off for the session, skips the hudless and the packet copies, and offers the switch in the overlay.
+  The `vulkan` way loses HDR on present method Auto in a borderless window (`dlss-modding` dxvk-vulkan.md §9;
+  run 34), so the port is THE fix: built in S6-038 (`live-integration.md` §11), not yet run.
 - **Verify:** `swapchain: presented by DXVK ZenNV's NATIVE DXGI presenter` and a greyed FG control; with
-  `vulkan`, `v2: riding real swapchain … (4 images …)`.
+  `vulkan`, `v2: riding real swapchain … (4 images …)`; S6-038: `fg-native: frame generation REGISTERED`.
 
 ## B25 — DXVK 3.x under a present-doubling path: four things that break before anything is seen
 

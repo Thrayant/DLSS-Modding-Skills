@@ -97,7 +97,7 @@ description: Retrofitting NVIDIA DLSS Frame Generation (DLSS-G / DLFG) into a ga
 | "upstream has updated, port it" / a newer DLSS-G model / the graph asset missing | `ampere-sm86.md` "Upstream 0.4.0" first, then "0.3.0-0.3.3" |
 | a GPU saving invisible in fps | `methodology.md` §7 |
 | fps doubles with FG, motion no smoother, player at 100% (DLAA) | B23 — read `dlssg N`, not the fps counter |
-| FG never runs on DXVK ZenNV / WinNV (native DXGI presenter) | B24, `live-integration.md` §11 |
+| FG never runs on DXVK ZenNV / WinNV (native DXGI presenter), or porting FG to WinNV's provider ABI | B24, `live-integration.md` §11 (built S6-038) |
 | moving the present path to DXVK 3.x, or "the game vanishes" on it | B25, then `dlss-modding` B39 |
 | DXVK 3.x: black screen / GPU fault right after the first DLSS or DLSS-G work | `dlss-modding` B41, B25 item 4 |
 | HDR dark / blown out whatever FG and DLSS do | `dlss-modding` B40 — Windows' own HDR state first |
@@ -115,7 +115,7 @@ description: Retrofitting NVIDIA DLSS Frame Generation (DLSS-G / DLFG) into a ga
 | `references/live-integration.md` | The live adapter: offline answers first, locks, the create, one evaluate, resets and records, on screen, retiring the old interpolator and then deleting it (§9), moving to a newer runtime with re-creation and switches (§10), DXVK ZenNV's two presenters and the WinNV frame-generation ABI port (§11). |
 | `references/graph-executor.md` | Running the 310.1 model's dispatch graph yourself: verifying the graph, symbols, resources, per-frame bytes, `more` for multi-frame, cost, live modes. |
 | `references/hdr.md` | HDR (scRGB) games: the HDR10 encode and decode passes, games that start SDR and switch, accuracy and cost. |
-| `references/run-ledger.md` | What each tester run asked, predicted and showed, S6-001 to S6-037, with the dead hypotheses kept. Run 28 PASSED 2026-09-18; runs 29-33 (310.9.16, DLAA, the HDR report, the ZenNV crash, the descriptor-heap freeze); run 34 (S6-037) pending. |
+| `references/run-ledger.md` | What each tester run asked, predicted and showed, S6-001 to S6-038, with the dead hypotheses kept. Run 28 PASSED 2026-09-18; runs 29-34 (310.9.16, DLAA, the HDR report, the ZenNV crash, the descriptor-heap freeze, native HDR right / Vulkan HDR broken); run 35 (S6-038, FG on the native presenter) pending. |
 | `references/superseded.md` | Before re-proposing an idea: what this skill once said and the run that replaced it. |
 
 ## Legend
