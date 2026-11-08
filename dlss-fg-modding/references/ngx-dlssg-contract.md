@@ -80,7 +80,9 @@ Per-frame `Opt_Eval_Params` the guide says "must be filled":
   reach its position in the previous frame"*). VERIFIED (D6a): raw UV vectors (current minus previous)
   with `{-1,-1}` are bit-identical to pixel vectors with `1/size`.
 - `jitterOffset[2]` ("clip space"): VERIFIED (D6c) that 310.1 ignores it — clip, pixel and zero jitter
-  give bit-identical output. Re-test on any other runtime.
+  give bit-identical output. **310.9.16 too** (2026-11-08, harness replay of a world clip): jitter 0,
+  `cameraFar` 1e7 and `cameraFOV` x1.10 each give bit-identical generated frames, the overrides confirmed
+  in the evaluate parameters — so a picture fault on 310.9.16 is never these scalars. Re-test per runtime.
 - Matrices, row-major `float[4][4]`, **no jitter**: `cameraViewToClip`, `clipToCameraView`,
   `clipToLensClip` (identity without lens distortion), `clipToPrevClip`, `prevClipToClip`.
 - `cameraPos/Up/Right/Fwd`, `cameraNear/Far/FOV(radians, vertical)/AspectRatio`,
