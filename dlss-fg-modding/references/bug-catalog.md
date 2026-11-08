@@ -1,6 +1,6 @@
 # Bug catalogue — DLSS-G retrofit (NGX direct, Vulkan / DXVK, SM86)
 
-Distilled from Assassin's Creed Origins, builds S6-001 to S6-036 (2026-09-09 to 2026-11-08). Numbers are
+Distilled from Assassin's Creed Origins, builds S6-001 to S6-039 (2026-09-09 to 2026-11-08). Numbers are
 never reused. Each entry: **Symptom**, **Cause**, **How it was found**, **Fix**, **Verify**. VERIFIED
 means measured (date and build or harness run given); HYPOTHESIS means not run; OPEN means the cause is
 not established.
@@ -349,3 +349,21 @@ not established.
   `dlssg_live_vk.cpp`, `src/vk_driver_descriptor_heap.h`). Prevented, not observed for DLSS-G.
 - **Verify:** shim `minImageCount: DXVK asked for 3 -> RAISED TO 4`, no `<<STRIPPED-EXT>>` line,
   `v2: riding real swapchain … (4 images …)`.
+
+## B26 — FG on WinNV's native presenter halves the real frame rate: the interval fed back its own pacing
+
+- **Symptom:** WinNV's bridge registered, nearly every callback generates (`generated` ≈ `callbacks`, WinNV
+  `failures 0`), yet the displayed rate barely rises: the game's own frame time doubles with FG on (ACO
+  S6-038: 13.9-15.1 ms off, 28-30 ms on) "with and without framerate limit".
+- **Cause (from the log, 2026-11-08):** `realFrameIntervalUs` was an average of Present-to-Present on the
+  game's thread. WinNV shows each group over that interval and the game's Present waits for room, so with
+  FG on no sample can be shorter than the interval given: the estimate is neutral to its own error and
+  each hitch (a 191 ms re-create, the SDR→HDR switch) ratchets it (16.7 → 45.6 ms). WinNV's
+  `FRAME-GENERATION.md` says not to feed its waits back; the FSR-era S5-001 was the same loop.
+- **Fix:** an estimate that CONTRACTS when it is too slow: 95% of each sample (while throttled the game is
+  held to exactly the interval, so it shrinks ~0.75% per frame until the game runs free, then settles at
+  95% of the true cadence) and one sample may raise it by at most 50%. A limiter that waits in the
+  before-present event (FrameLimiter) is inside the samples, so a cap is followed. ACO DXVK S6-039
+  `src/fg_native.cpp`. HYPOTHESIS until run 36.
+- **Verify:** the `fg-native: interval` line - given ≈ 0.95 × measured, the game's Present call short
+  against the frame; the game's frame time with FG on ≈ with it off.
