@@ -12,8 +12,10 @@ changes around it. Project records: `docs/DLSSG-STAGE-D.md`, `DLSSG-STAGE-E.md`,
 - §4 one evaluate; §5 resets, records and the validity flag; §6 putting the frame on screen.
 - §7 stopping the old interpolator's work; §8 retiring its runtime and its files; §9 removing its
   code, and the three couplings the present path cannot lose.
-- **§10 (newest, 2026-10-16): moving to a newer runtime — detection, re-creating the feature, preset C,
-  and the player's DLSS / FG switches. Deployed, not yet run in game.**
+- §10 (2026-10-16): moving to a newer runtime — detection, re-creating the feature, preset C, and the
+  player's DLSS / FG switches.
+- **§11 (newest, 2026-11-08): DLSS-G on DXVK ZenNV / WinNV — the two presenters, what the Vulkan path
+  needs on DXVK 3.x, and the port to WinNV's frame-generation provider ABI. HYPOTHESIS; not run.**
 
 ## §1. Settle these offline first — VERIFIED 2026-09-11 (harness, 310.1 + SM86 bridge, Stage D)
 
@@ -206,3 +208,39 @@ The worked example moved from 310.1 (its own graph executor) to 310.9.16 (NVIDIA
    generated path already uses (half a frame, <= 8 ms, only while an item is pending) is enough.
 
 Record: the worked example's `docs/DECISIONS.md` §21 and `docs/S6-033-RUN.md` (the decision table).
+
+## §11. DLSS-G on DXVK ZenNV / WinNV — the two presenters — HYPOTHESIS (S6-035/036, 2026-11-08)
+
+DXVK ZenNV (DXVK 3.1.1 + WinNV) can present two ways, chosen by `dxvk.windowsPresentation` in `dxvk.conf`
+(`dlss-modding` `dxvk-vulkan.md` §12); `auto`/absent means the native one on NVIDIA.
+
+1. **`vulkan` — the present path as built.** It needs B25's three changes on DXVK 3.x (the renamed
+   present extensions hidden, `minImageCount` raised to 4, `GetVulkanImageInfo` guarded per `dlss-modding`
+   B39). HDR and VRR then depend on the driver's Vulkan/OpenGL present method, and `dxgi.enableHDR` makes
+   the game believe Windows is in HDR whether it is or not (`dlss-modding` B40).
+2. **`dxgi` — WinNV's native DXGI presenter.** Independent flip, VRR and Windows-owned HDR, and the game
+   sees Windows' real HDR state. There is no VkSwapchain, so the shim's acquire/present routing never
+   fires (B24). Frame generation there goes through **WinNV's frame-generation provider ABI v1**
+   (`C:\Claude\DXVK ZenNV\docs\FRAME-GENERATION.md`, `include/winnv/winnv_frame_generation.h`). The
+   worked example detects this presenter and turns FG off until the port exists.
+
+**The port, mapped (not built):**
+
+| the v2 present path today | under WinNV's ABI |
+|---|---|
+| shim hooks acquire/present; second acquire; presenter thread; pacer | WinNV owns slots, generated images (up to 5 per slot, GENERAL, display-ready), CPU-paced delivery and ordering; the pacer and the present doubling go away |
+| packet chosen by queue order at present | `IDXGISwapChainWinNV::SetFrameGenerationFrameId(packet id)` on the app's present thread before each real `Present` (ReShade's present event); `RecordFrame` receives it as `userFrameId` |
+| DLSS-G evaluate recorded into our own present command buffer, own queue | `RecordFrame` on DXVK's CS thread into DXVK's already-recording graphics command buffer; `realImage` is the final composed image, read-only, GENERAL; leave every image GENERAL; bind your own state; never submit, wait, take DXVK's queue lock or call D3D11/DXGI from the callback |
+| HDR10 encode/decode around the evaluate | `frame.flags` `WINNV_FG_COLOR_SCRGB` / `WINNV_FG_COLOR_HDR10` select it per frame |
+| reset on the first evaluate after a create | `WINNV_FG_RESET_HISTORY` on the first callback of every resource generation |
+| a declined frame is shown twice | return `S_FALSE` / zero outputs: WinNV shows the real frame only (no duplicate) |
+| our fences hold the packet until the GPU is done | WinNV's `completionSemaphore`/`completionValue` (wait-only); slot reuse implies the previous use completed |
+
+Settle offline first, in this order: (a) the interface is reachable from the add-on — ReShade's
+`swapchain::get_native()` is DXVK's swapchain, which answers `IDXGISwapChainWinNV` (the S6-036 detection
+already does this); (b) the packet's depth/motion and the hudless are the mod's images, so their memory
+dependencies must be in DXVK's command buffer before the evaluate (they were produced on other
+submissions: semaphore waits or a queue order the ABI guarantees — read it, do not assume); (c) NGX's
+DLSS-G evaluate recording into a command buffer it did not begin, on the CS thread, with DXVK's state
+re-bound after it — a harness case before any game run; (d) the real image includes the UI, so the
+hudless stays mandatory. Then one evaluate at 2X in SDR, as §4.

@@ -14,8 +14,9 @@ description: Retrofitting NVIDIA DLSS Frame Generation (DLSS-G / DLFG) into a ga
   the interpolator you replaced — at runtime, then out of the stack, then out of the source. Moving to a
   newer runtime (310.9.16, upstream 0.4.0): its kernel pack, preset C, re-creating the feature, switches.
 - **Distilled from** Assassin's Creed Origins on DXVK 2.5.3, RTX 3090, builds S6-001 to S6-032
-  (2026-09-09 to 2026-09-18, the last a passed run with DLSS-G as the only generator) and S6-033
-  (2026-10-16: 310.9.16, verified offline, deployed, not yet run in game). Worked example: `C:\Claude\AC Origins DLSS (DXVK)`. Its `CLAUDE.md` top
+  (2026-09-09 to 2026-09-18, the last a passed run with DLSS-G as the only generator), S6-033/034
+  (2026-10-16: 310.9.16; first generated in game 2026-11-08, run 31) and S6-035/036 (2026-11-08: the
+  stack on DXVK ZenNV 3.1.1 — B23-B25, `live-integration.md` §11). Worked example: `C:\Claude\AC Origins DLSS (DXVK)`. Its `CLAUDE.md` top
   block names the installed build; its `docs/DLSSG-*.md` hold one file per stage.
 - **Excludes, and points at:** the present path, pacer, hudless producer and DXVK shim
   (`fsr3-fg-modding`), and the NGX Vulkan SR backend (`dlss-modding`). DLSS-G reuses both unchanged.
@@ -42,6 +43,10 @@ description: Retrofitting NVIDIA DLSS Frame Generation (DLSS-G / DLFG) into a ga
    ini SECTION is a switch too, three couplings in the present path are silent if broken, and a rename
    retires the CHECKS written against the old name (`methodology.md` §12, `live-integration.md` §9).
    Done on this project, and it passed: run 28.
+6. **Read `dlssg N`, not the fps counter, and know which presenter the host has.** Doubled presents of
+   duplicates read as FG to a player for a whole cycle (B23). A DXVK that presents through native DXGI
+   (WinNV / ZenNV) has no VkSwapchain for a present-path generator at all (B24); DXVK 3.x also changes
+   three things under one that does (B25).
 
 ## Session-start protocol
 
@@ -91,21 +96,25 @@ description: Retrofitting NVIDIA DLSS Frame Generation (DLSS-G / DLFG) into a ga
 | a kernel swap "identical", or porting upstream's speedups | `methodology.md` §5, `ampere-sm86.md` |
 | "upstream has updated, port it" / a newer DLSS-G model / the graph asset missing | `ampere-sm86.md` "Upstream 0.4.0" first, then "0.3.0-0.3.3" |
 | a GPU saving invisible in fps | `methodology.md` §7 |
+| fps doubles with FG, motion no smoother, player at 100% (DLAA) | B23 — read `dlssg N`, not the fps counter |
+| FG never runs on DXVK ZenNV / WinNV (native DXGI presenter) | B24, `live-integration.md` §11 |
+| moving the present path to DXVK 3.x, or "the game vanishes" on it | B25, then `dlss-modding` B39 |
+| HDR dark / blown out whatever FG and DLSS do | `dlss-modding` B40 — Windows' own HDR state first |
 
 ## File map
 
 | File | Read it when |
 |---|---|
 | `references/methodology.md` | Planning any step: the rules that took DLSS-G from a faulting create to 2X on screen, HDR, and the old interpolator gone. §4-§7 first, §12 before any cleanup; §1-§3 are the original design facts. |
-| `references/bug-catalog.md` | Before diagnosing any symptom: B1-B22, symptom → cause → evidence → fix → verify. |
+| `references/bug-catalog.md` | Before diagnosing any symptom: B1-B25, symptom → cause → evidence → fix → verify. |
 | `references/ngx-dlssg-contract.md` | Writing the create or evaluate call: every parameter from the 310.6 headers, what 310.1 actually does with each input, and 310.9.16's additions (preset C). |
 | `references/ampere-sm86.md` | RTX 30-series: upstream 0.4.0 and its kernel pack (newest), the proxy, the Defender finding, the Vulkan kernel bridges, upstream and forks, the one portable 0.2.4 kernel, INT8 SR. |
 | `references/camera-observation.md` | Camera matrices from a deferred-context D3D11 game: context identity, vtable hooks, shadow maps, contention (§7), conversion (§8). Read §1-§2 first. |
 | `references/frame-association.md` | Proving camera, depth, motion, hudless and back buffer belong to one frame for a present-time evaluate: the packet ring and queue order. |
-| `references/live-integration.md` | The live adapter: offline answers first, locks, the create, one evaluate, resets and records, on screen, retiring the old interpolator and then deleting it (§9), moving to a newer runtime with re-creation and switches (§10). |
+| `references/live-integration.md` | The live adapter: offline answers first, locks, the create, one evaluate, resets and records, on screen, retiring the old interpolator and then deleting it (§9), moving to a newer runtime with re-creation and switches (§10), DXVK ZenNV's two presenters and the WinNV frame-generation ABI port (§11). |
 | `references/graph-executor.md` | Running the 310.1 model's dispatch graph yourself: verifying the graph, symbols, resources, per-frame bytes, `more` for multi-frame, cost, live modes. |
 | `references/hdr.md` | HDR (scRGB) games: the HDR10 encode and decode passes, games that start SDR and switch, accuracy and cost. |
-| `references/run-ledger.md` | What each tester run asked, predicted and showed, S6-001 to S6-033, with the dead hypotheses kept. Run 28 PASSED 2026-09-18; run 29 (S6-033, runtime 310.9.16) pending. |
+| `references/run-ledger.md` | What each tester run asked, predicted and showed, S6-001 to S6-036, with the dead hypotheses kept. Run 28 PASSED 2026-09-18; runs 29-32 (310.9.16, DLAA, the HDR report, the ZenNV crash); run 33 (S6-036, ZenNV native) pending. |
 | `references/superseded.md` | Before re-proposing an idea: what this skill once said and the run that replaced it. |
 
 ## Legend

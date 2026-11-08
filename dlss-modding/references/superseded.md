@@ -23,3 +23,5 @@ re-proposing an idea; the main files state only the current truth.
 | "set G-Sync to Fullscreen and Windowed" gives VRR on native Vulkan present | 2026-08-07 → 2026-08-26 | VRR needs independent flip; native Vulkan WSI lands in composed flip |
 | the jitter sign does not measurably matter on a 2-phase pattern | 2026-08 | a too-fast sweep (seconds per setting); minutes per setting found B32 |
 | the B25 hazard was armed on the developer's machine (device counts) | 2026-08 | creating a device is not creating a sampler; the census read 1 |
+| DXVK 2.5.3 is the only DXVK that runs the modded stack; 2.7+/3.0 crash in "NGX × DXVK interop" or the shim | 2026-07 → 2026-11-08 | B39: DXVK ≥ 2.7's `GetVulkanImageInfo` locks the image through `GetDevice`, which ReShade hooks; reproduced headless on ZenNV 3.1.1 and guarded (2.6.2's July crash stays OPEN) |
+| "Prefer layered on DXGI swapchain" is part of the ACO DXVK stack and the first fix for blown-out HDR | 2026-10-16 → 2026-11-08 | the HDR came from Windows HDR being OFF while DXVK claimed HDR (B40); the present method is the player's setting (he chose Auto) and does not apply to ZenNV's native presenter |

@@ -1,4 +1,4 @@
-# DLSS SR bug catalogue — B1-B38
+# DLSS SR bug catalogue — B1-B40
 
 Every entry was hit and root-caused on a shipped integration (ACO unless stated). Numbers are never
 reused. Format: **Symptom · Cause · Found by · Fix · Verify.** The physics (resource reuse,
@@ -8,7 +8,7 @@ other costumes. If nothing matches, start a hypothesis ledger (methodology §7).
 ## Contents
 B1-B10 image · B11-B12 performance · B13 HDR on DXVK · B14-B18 DXVK and environment · B19-B24
 delivery and pairing · B25, B38 crashes · B26-B32 silent ports · B33 driver deadlock · B34 reset ·
-B35-B37 transparents and the edge smear
+B35-B37 transparents and the edge smear · B39 DXVK ≥ 2.7 × ReShade crash · B40 HDR on an SDR desktop
 
 ---
 
@@ -285,3 +285,42 @@ what to look for.
   from game memory (never be the first reader to fault); `short/partial/faults` counters; print each
   distinct write length once. Make breadcrumbs `thread_local`; have crash reports write registers,
   bytes at `rip` and a module+offset walk.
+
+## B39 — DXVK ≥ 2.7 under ReShade: the process vanishes at the first `GetVulkanImageInfo`
+- **Symptom:** on a DXVK 2.7+ (any 3.x, DXVK ZenNV) the game dies a few ms after the add-on first
+  resolves a texture's VkImage — NO WER Event 1000, no crash log of yours, no shutdown line (the game's
+  own exception filter, installed after yours, ends the process silently). The add-on log stops at the
+  first `IDXGIVkInteropSurface::GetVulkanImageInfo` caller. DXVK 2.5.3 is immune.
+- **Cause (CONFIRMED offline 2026-11-08, ACO DXVK S6-035):** since upstream `2be42894` (DXVK 2.7)
+  that call pins the image with `static_cast<D3D11Device*>(resource->GetDevice())->LockImage(...)`.
+  ReShade 5.9+ hooks `GetDevice` (vtable slot 3) of every DXVK texture — yours too, the vtable is
+  shared — to return its PROXY device, so DXVK calls its own member on a ReShade object: access
+  violation. The same hook's other symptom is WinNV's refused interop (Wildlands, `reshade_owner.cpp`).
+- **Found by:** reading the callee's source at the line where the log stopped, then a headless repro:
+  ZenNV's `d3d11.dll`, a fake proxy behind a patched slot 3. Unguarded = `0xC0000005`; guarded = PASS;
+  no hook = PASS (`AC Origins DLSS (DXVK)\tools\interop-guard-test`). Very likely also the "moving heap
+  corruption" that parked DXVK 3.0 here in August.
+- **Fix:** route every `GetVulkanImageInfo` through one guard: if the texture reports a device other
+  than DXVK's and that device is positively a wrapper of it (it answers QueryInterface with the same
+  `IDXGIVkInteropDevice`; the pointer is the primary vptr), point the object's vptr at a private
+  vtable copy whose `GetDevice` returns DXVK's device for the duration of the call, then restore it
+  (game textures are queried too, so nothing may stay patched). Unidentifiable = refuse, never call.
+  ACO DXVK `src/interop.cpp` `get_vulkan_image_info`.
+- **Verify:** the repro's three arms; in game, one `interop: GetVulkanImageInfo is guarded … -> 0x0`
+  line and no exit. In-game: HYPOTHESIS until the S6-036 run.
+
+## B40 — HDR "blown out / very dark" whatever DLSS and the render scale do (DXVK Vulkan present)
+- **Symptom:** the game's HDR looks wrong — dark, highlights clipped — with DLSS off, at any scale,
+  and RenoDX's tonemapping barely moves it.
+- **Cause (mechanism CONFIRMED in source 2026-11-08; in-game fix HYPOTHESIS):** on DXVK's Vulkan
+  present path `dxgi.enableHDR = True` makes DXVK report the desktop as HDR10 UNCONDITIONALLY — it
+  re-implements DXGI and cannot ask Windows (`dxgi_monitor.cpp`, `DefaultColorSpace`, upstream and
+  ZenNV alike). With Windows HDR off the game still switches itself to HDR and its scRGB picture lands
+  on an SDR desktop. Thrayant's machine had Windows HDR off (DisplayConfig; WinNV's own log `HDR=0`).
+- **Found by:** a read-only DisplayConfig query — after a full cycle of shader comparisons and a DRS
+  change that it would have made unnecessary. Ask Windows before any present-path theory.
+- **Fix:** Windows HDR on (the player's Win+Alt+B), or a presenter that reports the truth: WinNV /
+  ZenNV's native DXGI presenter does (`dxvk-vulkan.md` §12). Log Windows' state at every swapchain
+  event and warn in the overlay when the game is HDR on an SDR desktop (ACO DXVK `src/windows_hdr.*`).
+- **Verify:** `windows-hdr: … Windows HDR ON` and a correct picture; the overlay line appears when
+  Windows HDR is turned off mid-game on the Vulkan path.

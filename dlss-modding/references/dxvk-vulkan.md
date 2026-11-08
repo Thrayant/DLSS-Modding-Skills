@@ -1,7 +1,8 @@
 # DLSS on DXVK — load chain, vulkan-1 shim, NGX Vulkan backend, presentation
 
-Worked example: `C:\Claude\AC Origins DLSS (DXVK)` (DXVK 2.5.3, dxvk-nvapi 0.9.2, NVIDIA 595.97 at the
-time, RTX 3090, nvngx_dlss 310.6-310.9.1). Re-verify anything version-sensitive when one of those moves.
+Worked example: `C:\Claude\AC Origins DLSS (DXVK)` (DXVK 2.5.3 until 2026-11-08, then **DXVK ZenNV**
+= DXVK 3.1.1 + WinNV, `C:\Claude\DXVK ZenNV`; dxvk-nvapi 0.9.2; NVIDIA 595.97 → 616.64; RTX 3090;
+nvngx_dlss 310.6-310.9.1). Re-verify anything version-sensitive when one of those moves.
 
 **Why DXVK at all, now:** not for DLSS's CPU cost — with NVIDIA's on-screen indicator off, native
 D3D11 NGX costs 0.06-0.10 ms (B11). DXVK is the host for DLSS-G on this family (`dlss-fg-modding`)
@@ -10,7 +11,7 @@ and for games that simply run better on it. If neither applies, stay native.
 ## Contents
 §1 load chain · §2 the vulkan-1 shim and async submit · §3 NGX Vulkan backend · §4 the startup-crash
 family · §5 DXVK versions · §6 FSE, VRR, HDR · §6b silencing logs · §7 healthy-log checklist ·
-§8-§11 VRR routes
+§8-§11 VRR routes · §12 DXVK ZenNV / WinNV's native presenter
 
 ## §1 The load chain — the basename rule
 The first module loaded under a base name wins every later relative `LoadLibrary`. Working layout:
@@ -33,6 +34,10 @@ dxvk.conf        dxgi.hideNvidiaGpu = False, dxvk.allowFse, dxgi.enableHDR, ...
   the GPU (B15). The static-import preload fixes it.
 - `.def` export forwarders silently fail in MSVC: use `#pragma comment(linker,
   "/export:vkX=vulkan_real.vkX")`; ship the full ~265-export variant so overlays see a normal loader.
+- **`dxgi.dll` is ReShade's.** A DXVK release folder ships its own `dxgi.dll`; copied over ReShade's it
+  silently removes ReShade and every add-on (and RenoDX) — the game still starts, on bare DXVK
+  (2026-11-08). DXVK's goes in as `dxgi_dxvk.dll`; have the deploy compare every file byte-for-byte
+  with its source after copying.
 
 ## §2 The vulkan-1 shim
 - **Extension injection** (only if supported and absent, each logged): `VK_KHR_push_descriptor`
@@ -56,7 +61,8 @@ dxvk.conf        dxgi.hideNvidiaGpu = False, dxvk.allowFse, dxgi.enableHDR, ...
 - **Defer NGX init to the first real use** (probe devices otherwise run ~8 Init/Shutdown cycles and
   churn CUDA state: intermittent `nvcuda64.dll` AV, B14 #3). State −1 on failure ⇒ D3D11 fallback.
 - Per evaluate: `IDXGIVkInteropSurface::GetVulkanImageInfo` for each input; cached views cleared at
-  feature recreation; a ring of command buffers + fences; barriers to GENERAL and back.
+  feature recreation; a ring of command buffers + fences; barriers to GENERAL and back. **On DXVK ≥ 2.7
+  under ReShade that call crashes unless guarded (B39)** — one helper for every call site.
 - **Queue discipline:** wrap feature create/release/shutdown in `LockSubmissionQueue` (they work on
   queue 0, which DXVK pumps); **never** wrap Init (0.5 s of cubin loading under the lock deadlocked a
   loading screen).
@@ -70,17 +76,27 @@ dxvk.conf        dxgi.hideNvidiaGpu = False, dxvk.allowFse, dxgi.enableHDR, ...
 | NGX log: `vkCreateCuModuleNVX ... not available` | DXVK 3.0 dropped NVX | shim injection |
 | ~2/5 runs, `nvcuda64.dll+off` ~1 ms after "CreateFeature ... waited"; ~8× init lines earlier | probe-device NGX churn | deferred init |
 | hang on a loading screen with DLSS on at boot | queue lock held across Init | never lock Init |
-| DXVK 3.0.x only, heap corruption moving between runs | NGX × DXVK 3.x interop | parked |
+| DXVK ≥ 2.7: silent exit at the first VkImage lookup (3.0.x: "heap corruption moving between runs") | `GetVulkanImageInfo` locks via `GetDevice`, which ReShade hooks (B39) | the guard |
 Intermittent crash + recent change = false conviction; demand several runs per configuration.
 
-## §5 DXVK versions (2026-07)
-- **2.5.3:** the only version that runs the full modded stack.
-- **2.6.2 / 2.7.1:** vanilla is clean on ACO (SDR, HDR, every resolution modifier); the modded stack
-  crashes and **the shim is the cause** (removing it stops the crash at the cost of the D3D11 backend;
-  the crash reproduces with SR None). One shim defect found (extra FG queues reserved unconditionally),
-  not sufficient. dxvk#5356 was an AMD-driver bug, never an NVIDIA one.
-- **3.0.x:** vertex spikes below 100% even on vanilla (new compiler + descriptor heap on NVIDIA
-  ≥595.84); NGX interop heap corruption; no real perf gain (the "+27%" was a different area).
+## §5 DXVK versions (2026-11)
+- **2.5.3:** ran the full modded stack from July to November 2026; the rollback.
+- **2.6.2:** vanilla clean on ACO; the modded stack crashed with the shim in (July). OPEN — B39's
+  lock is not in 2.6.
+- **2.7.x / 3.0.x:** the modded crashes and "moving heap corruption" of July/August fit B39 (2.7 added
+  the lock). HYPOTHESIS for those versions; mechanism CONFIRMED on 3.1.1. 3.0.x also had vertex spikes
+  below 100% on vanilla (new compiler + descriptor heap on NVIDIA ≥595.84). dxvk#5356 was AMD-only.
+- **DXVK ZenNV (3.1.1 + WinNV), 2026-11:** NGX Vulkan SR runs on it (Wildlands, IWinNVVulkanInterop;
+  ACO DXVK S6-036 with the B39 guard, not yet run). What 3.1 changed under a mod:
+  - `dxgi.numBackBuffers` is gone: the Vulkan swapchain is the surface minimum + 1 (3 on NVIDIA). A
+    present-doubling path must raise `minImageCount` itself (the shim, at `vkCreateSwapchainKHR`).
+  - Present extensions come in KHR/second versions (`VK_KHR_swapchain_maintenance1`, `present_id2`,
+    `present_wait2`): a strip list written for 2.5.3 misses them (`dlss-fg-modding` live-integration §11).
+  - NVX + push_descriptor are enabled by DXVK only with `dxvk.enableVulkanInterop = True` (ZenNV) — the
+    shim's injection stays the backstop; the descriptor heap is on by default on NVIDIA ≥ 595.84 and
+    NGX coexists with it.
+  - The logger opens its file at the first message at or above the level, relative to the CURRENT
+    DIRECTORY: under the ReShade fork (DXVK_LOG_LEVEL=error) a clean session writes no DXVK log at all.
 - `dxvk.conf` accepts unknown keys silently and keys change between versions: grep the binary
   (`grep -aoE "dxvk\.[a-zA-Z]+" d3d11.dll | sort -u`). ("dxgi.tearFree" cost a day; it is `dxvk.tearFree`.)
 
@@ -96,6 +112,10 @@ Luma prevent_fullscreen_state=false → real FSE requests reach DXVK
 ```
 `allowFse=True` breaks alt-tab (DXVK documents it). The layered present method costs ~20% and keeps
 alt-tab (§8-§10).
+
+**`dxgi.enableHDR = True` on the Vulkan path reports the desktop as HDR10 whatever Windows says** —
+DXVK cannot ask Windows there (B40). Read Windows' own state (DisplayConfig advanced-colour info,
+read-only) before diagnosing any HDR picture; the native presenter (§12) reports the truth.
 
 ## §6b Silencing a shipping stack's logs
 Your add-on and shims: your `#define`. ReShade: `[INSTALL] Logging=0`. DXVK: only the
@@ -134,4 +154,19 @@ Hook `vkQueuePresentKHR`, export the finished image through a shared NT handle, 
 your own flip-model DXGI swapchain on the game's HWND from your own thread: independent flip with the
 present method left native, no blocking layered present. Measured parts: a D3D12 swap chain on a D3D11
 app's HWND ran at 2.000× (XeFG project); a 3440x1440 FP16 copy costs 0.06 ms. Risk: two presenters on
-one HWND (B33's signature) — prototype that first.
+one HWND (B33's signature) — prototype that first. **Built since, inside DXVK: §12.**
+
+## §12 DXVK ZenNV / WinNV's native presenter (2026-11)
+`dxvk.windowsPresentation = auto | vulkan | dxgi` (ZenNV `docs/ARCHITECTURE.md`); absent/auto resolves to
+`dxgi` on an eligible NVIDIA adapter. `dxgi` = WinNV's own DXGI flip-model swapchain fed from DXVK's
+images through a D3D12 copy: independent flip and VRR without layering or FSE, Windows-owned HDR, and
+the game is told Windows' REAL HDR state (`dxgi.enableHDR = True` only allows HDR input there; ZenNV
+`docs/HDR.md`). It is §11's route, realised. What it changes for a mod:
+- **No VkSwapchainKHR exists**, so anything that hooks `vkQueuePresentKHR`/acquire (FG present paths)
+  never runs; WinNV offers a frame-generation provider ABI instead (`dlss-fg-modding` live-integration §11).
+- Detect it per swapchain: the game-facing swapchain (ReShade's `get_native()`) answers
+  QueryInterface(`IDXGISwapChainWinNV` {4c0ca4f5-b1b4-4c98-9cf3-42fbc2a001d1}); the Vulkan backend returns
+  E_NOINTERFACE, stock DXVK has no such interface.
+- The driver's Vulkan/OpenGL present method (§8-§10) does not apply to it. It is the player's setting in
+  any case: report it, never write it as a fix (Thrayant set Auto deliberately, 2026-11-08).
+- SR needs nothing special beyond B39; NGX runs on DXVK's device as before.

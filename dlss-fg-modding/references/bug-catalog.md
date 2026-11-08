@@ -1,6 +1,6 @@
 # Bug catalogue — DLSS-G retrofit (NGX direct, Vulkan / DXVK, SM86)
 
-Distilled from Assassin's Creed Origins, builds S6-001 to S6-033 (2026-09-09 to 2026-10-16). Numbers are
+Distilled from Assassin's Creed Origins, builds S6-001 to S6-036 (2026-09-09 to 2026-11-08). Numbers are
 never reused. Each entry: **Symptom**, **Cause**, **How it was found**, **Fix**, **Verify**. VERIFIED
 means measured (date and build or harness run given); HYPOTHESIS means not run; OPEN means the cause is
 not established.
@@ -31,6 +31,9 @@ not established.
 | a weight tensor fails its hash | B20 |
 | an HDR conversion test fails on a few very bright channels | B21 |
 | a newer runtime (310.9.16, upstream 0.4.0) refuses the create on Ampere + Vulkan with `0xBAD00002` | B22 |
+| fps counter doubles with FG on, motion no smoother — the player runs at 100% (DLAA) | B23 |
+| FG ticked, no generated frame and no present-path lines, on DXVK ZenNV / WinNV | B24 |
+| moving the present path to DXVK 3.x: what breaks before anything is seen | B25 (prevented, not observed) |
 
 ## B1 — The game dies (or faults under a guard) at the first DLSS-G create through the sm86 proxy on Vulkan
 
@@ -292,3 +295,50 @@ not established.
   cubin for every blob the manifest names, keyed by the blob's SHA-256 and size.
 - **Verify:** create `Success` in ~36 ms, `substitutions 26, passthrough 108`; generated centroids at the
   expected midpoints.
+
+## B23 — FG "works" at 100% (DLAA) but motion is not smoother
+
+- **Symptom:** the fps counter doubles with Frame Generation on; the player feels no extra smoothness.
+  The log: `declined native` climbing, no `the feature serves render size …` at the display size.
+- **Cause (VERIFIED from logs 2026-10-16, S6-033):** the adapter declined every native-size frame since
+  E1 (B18: a feature reused across a size switch is ~30% slower) and showed it twice. A DLAA player
+  therefore got duplicates only, and the doubled present count looked like FG.
+- **How it was found:** reading the session's interval lines against the player's resolution setting
+  (100%) instead of the switch state.
+- **Fix (S6-034, HYPOTHESIS in game):** on 310.9.16 one feature serves one render size; a different size
+  is declined until it has held for 120 unbroken presents, then the feature is re-created for it. Native
+  size costs what upscaled costs offline. 310.1 keeps declining (B3 forbids re-creating it).
+- **Verify:** `the feature serves render size 3440x1440 (native - DLAA)`; `GENERATED FRAME BY: dlssg N`
+  at 100%. Lesson: a "doubled fps" is a present count, not proof of generated frames — read `dlssg N`.
+
+## B24 — FG never runs on DXVK ZenNV / WinNV: the native DXGI presenter has no VkSwapchain
+
+- **Symptom:** Frame Generation ticked, DLSS works, but no `v2: riding real swapchain`, no DLSS-G create,
+  no generated frame. `dxvk.conf` has `dxvk.windowsPresentation = dxgi` — or no such line, because
+  `auto` resolves to `dxgi` on an NVIDIA adapter.
+- **Cause (VERIFIED 2026-11-08, from the source and the logs):** the present path rides
+  `vkQueuePresentKHR`/acquire through the vulkan-1 shim. WinNV's native presenter (`dlss-modding`
+  `dxvk-vulkan.md` §12) presents through its own DXGI swapchain and creates no VkSwapchainKHR.
+- **Fix:** either `windowsPresentation = vulkan` (the old path, with the driver's present method deciding
+  HDR/VRR), or port the present path to WinNV's frame-generation provider ABI (`live-integration.md`
+  §11). The worked example (S6-036) detects the native presenter (`IDXGISwapChainWinNV` on the swapchain),
+  turns FG off for the session, skips the hudless and the packet copies, and offers the switch in the overlay.
+- **Verify:** `swapchain: presented by DXVK ZenNV's NATIVE DXGI presenter` and a greyed FG control; with
+  `vulkan`, `v2: riding real swapchain … (4 images …)`.
+
+## B25 — DXVK 3.x under a present-doubling path: three things that break before anything is seen
+
+- **Status: prevented, not observed** (S6-035, 2026-11-08, read in ZenNV 3.1.1's source; the run that
+  would show them crashed earlier on `dlss-modding` B39).
+- **1. The renamed present extensions.** FG mode hid `VK_KHR_present_wait`, `VK_KHR_present_id` and
+  `VK_EXT_swapchain_maintenance1` so DXVK would not attach present IDs/fences the doubled presents never
+  carry (the first bring-up deadlocked in `vkWaitForFences` after image-count presents). DXVK 3.1 drives
+  `VK_KHR_swapchain_maintenance1`, `VK_KHR_present_id2` and `VK_KHR_present_wait2` instead, and a 3.1
+  device on the old list enabled all three. All are optional in 3.1; without a present ID DXVK also turns
+  `VK_NV_low_latency2` off itself.
+- **2. The image count.** `dxgi.numBackBuffers` no longer exists; 3.1 asks for the surface minimum + 1 = 3.
+  Present doubling needs two spares (ACQ-TIMEOUT ~1 in 350 at 3): raise `minImageCount` to 4 in the
+  shim's `vkCreateSwapchainKHR`, with the same revert-and-retry as every other override.
+- **3. Every `GetVulkanImageInfo` under ReShade** — `dlss-modding` B39; the hudless producer is the first caller.
+- **Verify:** shim `minImageCount: DXVK asked for 3 -> RAISED TO 4`, no `<<STRIPPED-EXT>>` line,
+  `v2: riding real swapchain … (4 images …)`.

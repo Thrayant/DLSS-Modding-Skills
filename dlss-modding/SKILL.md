@@ -18,7 +18,7 @@ recon and lifetime discipline; the failures are silent pictures, not errors.
 |---|---|---|
 | `C:\Claude\AC Origins DLSS` | native D3D11, ReShade add-on + own ReShade fork, NGX D3D11 | `docs/ARCHITECTURE.md`: the full ACO recon (hashes, slots, cbuffer, MV encoding) |
 | `C:\Claude\Luma AC Origins DLSS & FSR` | Luma Framework game module (upstream PR), DLSS + FSR 3.1 | `docs/ROADMAP.md` runs L1-L3, F1-F8; `Luma-Framework/Source/Games/Assassin's Creed Origins/main.cpp` |
-| `C:\Claude\AC Origins DLSS (DXVK)` | DXVK 2.5.3, NGX Vulkan + async-submit bridge, DLSS-G | `reference/luma-aco-branch.bundle` = the original Luma branch (`git clone -b aco-dlss-fsr-fg`) |
+| `C:\Claude\AC Origins DLSS (DXVK)` | DXVK ZenNV (3.1.1; 2.5.3 until 2026-11-08), NGX Vulkan + async-submit bridge, DLSS-G | `reference/luma-aco-branch.bundle` = the original Luma branch (`git clone -b aco-dlss-fsr-fg`) |
 | `C:\Claude\Wildlands DLSS` | native D3D11 port to Ghost Recon Wildlands | `tools/extract-shaders.py`; the port that taught methodology §21 |
 | `C:\Claude\AC Odyssey DLSS` | port of the Origins native mod | — |
 
@@ -51,7 +51,9 @@ recon and lifetime discipline; the failures are silent pictures, not errors.
   CS), ACO (everything hardened). (6) Ask: SDR or HDR, which host, which GPU.
 - **Porting to "the same engine":** read methodology §21 first, then do the full recon anyway.
 - **A reported symptom:** triage table below, then `bug-catalog.md`. Check the symptom is the mod's
-  at all: B24 (the engine skips its own resolve), B25 (another module's device), B33 (the driver).
+  at all: B24 (the engine skips its own resolve), B25 (another module's device), B33 (the driver),
+  B40 (the machine: Windows HDR off). Read the machine settings it depends on — read-only; they are
+  the player's, never a deploy's to change.
 
 ## The input contract
 
@@ -125,6 +127,9 @@ Conventions that are routinely wrong:
 | crash or fault at NGX feature creation after Init succeeded | capability block passed as the feature block | B21 |
 | DXVK: crash at DLSS enable / DLSS greyed out | five causes / nvapi basename race | B14, B15 |
 | DXVK: black screen, zero presents, layered present method | driver deadlock, not your mod | B33 |
+| DXVK ≥ 2.7 / 3.x under ReShade: game gone silently, log stops at the first VkImage lookup | `GetVulkanImageInfo` × ReShade's GetDevice hook | B39 |
+| HDR dark / blown out whatever DLSS and the scale do (DXVK) | Windows HDR off while DXVK's Vulkan path claims HDR — read Windows' state first | B40 |
+| DXVK ZenNV / WinNV: frame generation or a present hook never runs | native DXGI presenter, no VkSwapchain | `dxvk-vulkan.md` §12 |
 | "the fix didn't work" | stale binary, untaken copy, stale release package | B16 |
 | "hang" | classify it first: a GPU device loss looks identical | methodology §18 |
 | a tester says "can't really tell" | absent instrument; make the variable hot-swappable | methodology §16 |
@@ -134,9 +139,9 @@ Conventions that are routinely wrong:
 | file | read it when |
 |---|---|
 | `references/integration.md` | doing the integration: recon, TAA replacement, inputs, upscaling takeover, performance, HDR, ship; FSR 3.1 through Luma (§8) |
-| `references/bug-catalog.md` | any symptom: B1-B38, symptom → cause → fix → verify |
+| `references/bug-catalog.md` | any symptom: B1-B40, symptom → cause → fix → verify |
 | `references/methodology.md` | designing a run, reading logs, porting (§21), crashes you cannot reproduce (§20), instruments that lie (§17, §22, §27-§28) |
-| `references/dxvk-vulkan.md` | the game runs on DXVK: load chain, vulkan-1 shim, NGX Vulkan backend, async submit, FSE/VRR/HDR trade |
+| `references/dxvk-vulkan.md` | the game runs on DXVK: load chain, vulkan-1 shim, NGX Vulkan backend, async submit, FSE/VRR/HDR trade, DXVK 3.1 changes, ZenNV's native presenter (§12) |
 | `references/tools-reference.md` | concrete commands: shader extraction, disassembly, DLL forensics, builds, crash/hang capture, the DLSS SDK docs |
 | `references/superseded.md` | before re-proposing an idea: what was believed, and the evidence that killed it |
 
