@@ -112,11 +112,16 @@ per-map tracker work on caches the game keeps cold (~190 ns in the bench's hot l
 call: the remaining ~1.1 ms of worker CPU does not move frame time at the cap, and the next 2x needs a
 cache-oriented tracker layout that fps cannot show.
 
-**OPEN 2026-11-09 (ACO S6-046): uncapped and CPU-bound it may show.** At Thrayant's CPU-limited city spot
-(~71 fps, his reference 80-90): ~2,800 maps/frame on 10 contexts, `observe 1144 us/frame copy 190 us/frame`,
-1.8 MB/frame shadow writes - and it ran with the player's FG switch OFF, because observation was gated only
-by the build. S6-047 compiles FG out to test whether this moves fps. Whatever it shows: gate observation
-on FG actually being on, so a player who turns FG off pays nothing for it.
+**VERIFIED 2026-11-09 (ACO S6-046 → S6-047): real work, but not what cost the fps.** At Thrayant's CPU-limited
+city spot (~71 fps): ~2,800 maps/frame on 10 contexts, `observe 1144 us/frame copy 190 us/frame`, 1.8 MB/frame
+shadow writes, running with the player's FG switch OFF because only the build gated it. S6-047 compiled FG out
+(no hooks) and the session, with DLSS switched off too (`evaluate 0 calls`), still ran 12.9-13.9 ms = 72-77 fps
+against 100-110 for the vanilla game on native D3D11. The loss was the DXVK stack itself (one CS thread
+replaying ten deferred contexts). Two rules stand: gate observation on FG actually being on, so a player who
+turns FG off pays nothing; and before blaming any mod component for a CPU-bound fps loss on DXVK, walk the
+rung "the stack with every feature off" against the native game in the same spot. On native D3D11 the
+cheaper route is to copy the camera rows on the GPU at the TAA draw, from the draw's own deferred context, and
+read them back on the presenter thread. That is HYPOTHESIS: `C:\Claude\AC Origins DLSS\docs\NATIVE-FG-STUDY.md`.
 
 ## §8. Converting the observed rows into DLSS-G's camera — VERIFIED 2026-09-11 (Stage B, Stage D5)
 
