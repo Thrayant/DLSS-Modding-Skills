@@ -98,6 +98,9 @@ package (RTX 3090, driver 616.64, 3440x1440). Record: the worked example's
 - `MaxGeneratedFrames` 0–3 advertises up to 4× MFG; "the game chooses the actual count".
 - Logs `loader_<PID>.jsonl` and `backend_<PID>.jsonl` under `dlssg_sm86\logs` — level 3 traces
   kernel creation and every evaluate. Read these beside the mod's own log on run 1.
+  0.4.x also APPENDS every session to one shared `dlssg_sm86\logs\dlssg_sm86.log` at `Level=2` (313 KB
+  after a month on ACO, VERIFIED 2026-11-10); a play install sets `[Logging] Level=0`, and a files-only
+  cleanup that looks for `*_<PID>.jsonl` misses it.
 
 ## What is validated, and what is not
 
