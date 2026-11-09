@@ -169,6 +169,20 @@ present method left native, no blocking layered present. Measured parts: a D3D12
 app's HWND ran at 2.000× (XeFG project); a 3440x1440 FP16 copy costs 0.06 ms. Risk: two presenters on
 one HWND (B33's signature) — prototype that first. **Built since, inside DXVK: §12.**
 
+## §11a A game's vendor path: the NVIDIA identity can cost CPU, and AGS can be stood in for (2026-11-09, ACO)
+`dxgi.hideNvidiaGpu` changes only the IDs DXVK reports, but the GAME branches on them. Assassin's Creed Origins on
+DXVK 2.5.3 ran ~5-20% slower where the CPU limits with the NVIDIA identity than with DXVK's default AMD one -
+not NvAPI (an NvAPI gate counted 0.06 calls/frame) and not deferred contexts (both paths ~54 lists/frame).
+Its HDR on the AMD path goes through AGS (`agsInit`, `agsSetDisplayMode`, `agsDeInit` only, AGS 5.1.1), which fails
+without an AMD driver. A stand-in `amd_ags_x64.dll` that reports an HDR10 display and maps `agsSetDisplayMode` to
+DXVK's `IDXGIVkInteropFactory1::SetGlobalHDRState` (what dxvk-nvapi does for `Disp_HdrColorControl`) gave HDR on
+the AMD path; NGX keeps the GPU through dxvk-nvapi with `DXVK_ENABLE_NVAPI=1` set before NvAPI_Initialize
+(dxvk-nvapi 0.9.2 otherwise skips an NVIDIA adapter DXVK hides). Two traps: (1) get DXVK's interop by
+QueryInterface from an `IDXGIFactory1` - asking a ReShade-hooked `CreateDXGIFactory1` for the interop IID made
+ReShade hook a six-slot vtable at slots 10-24 and the game died silently; (2) find which AGS/NvAPI functions a
+game names by scanning its exe (strings for AGS, the 32-bit ids of `nvapi_interface.h` for NvAPI) before
+emulating anything. Worked example: `AC Origins DLSS (DXVK)` DECISIONS §40-§48, `shims/amd_ags_x64.cpp`.
+
 ## §12 DXVK ZenNV / WinNV's native presenter (2026-11)
 `dxvk.windowsPresentation = auto | vulkan | dxgi` (ZenNV `docs/ARCHITECTURE.md`); absent/auto resolves to
 `dxgi` on an eligible NVIDIA adapter. `dxgi` = WinNV's own DXGI flip-model swapchain fed from DXVK's
