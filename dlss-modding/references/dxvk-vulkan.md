@@ -127,7 +127,7 @@ was NOT the cause of the broken HDR (B40 status, 2026-11-09): Windows turns HDR 
 DXGI".** Set, HDR on the Vulkan path (layered present method) looks as it did in September. The ACO profile
 then holds `0x20324987 = 0x00080004` (UserSpecified), the Vulkan/OpenGL present-method flags word - unnamed
 by NVAPI, used by NVIDIA's own profiles (NVcore DECISIONS D14). A broken DXVK HDR picture with right game
-output: read the game profile's DRS (`NVcore	ools\drs_profile_probe.py snapshot`, read-only) and diff
+output: read the game profile's DRS (`C:\Claude\NVcore\tools\drs_profile_probe.py snapshot`, read-only) and diff
 it against a known-good snapshot before chasing presentation formats. The setting is the user's to change.
 
 ## §6b Silencing a shipping stack's logs
