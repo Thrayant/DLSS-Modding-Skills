@@ -52,7 +52,7 @@ recon and lifetime discipline; the failures are silent pictures, not errors.
 - **Porting to "the same engine":** read methodology §21 first, then do the full recon anyway.
 - **A reported symptom:** triage table below, then `bug-catalog.md`. Check the symptom is the mod's
   at all: B24 (the engine skips its own resolve), B25 (another module's device), B33 (the driver),
-  B40 (the machine: Windows HDR off). Read the machine settings it depends on — read-only; they are
+  B40 (the Vulkan presentation, not the machine's HDR switch - see its status line). Read the machine settings it depends on — read-only; they are
   the player's, never a deploy's to change.
 
 ## The input contract
@@ -128,7 +128,7 @@ Conventions that are routinely wrong:
 | DXVK: crash at DLSS enable / DLSS greyed out | five causes / nvapi basename race | B14, B15 |
 | DXVK: black screen, zero presents, layered present method | driver deadlock, not your mod | B33 |
 | DXVK ≥ 2.7 / 3.x under ReShade: game gone silently, log stops at the first VkImage lookup | `GetVulkanImageInfo` × ReShade's GetDevice hook | B39 |
-| HDR dark / blown out whatever DLSS and the scale do (DXVK) | Windows HDR off while DXVK's Vulkan path claims HDR — read Windows' state first | B40 |
+| HDR dark / blown out whatever DLSS and the scale do (DXVK) | OPEN: NVIDIA's Vulkan presentation of FP16 scRGB (native DXGI right); NOT Windows HDR off | B40 (status line) |
 | DXVK 3.x: black screen / GPU fault (nvlddmkm 153, device lost) right after DLSS's first frame; offline DLSS output all black | NGX in your own command buffer reads DXVK's descriptor heap | B41 |
 | DXVK ZenNV / WinNV: frame generation or a present hook never runs | native DXGI presenter, no VkSwapchain | `dxvk-vulkan.md` §12 |
 | "the fix didn't work" | stale binary, untaken copy, stale release package | B16 |

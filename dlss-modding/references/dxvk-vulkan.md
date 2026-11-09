@@ -120,7 +120,8 @@ alt-tab (§8-§10).
 
 **`dxgi.enableHDR = True` on the Vulkan path reports the desktop as HDR10 whatever Windows says** —
 DXVK cannot ask Windows there (B40). Read Windows' own state (DisplayConfig advanced-colour info,
-read-only) before diagnosing any HDR picture; the native presenter (§12) reports the truth.
+read-only) before diagnosing any HDR picture; the native presenter (§12) reports the truth. On ACO this
+was NOT the cause of the broken HDR (B40 status, 2026-11-09): Windows turns HDR on with the game.
 
 ## §6b Silencing a shipping stack's logs
 Your add-on and shims: your `#define`. ReShade: `[INSTALL] Logging=0`. DXVK: only the

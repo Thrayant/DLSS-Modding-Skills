@@ -310,6 +310,14 @@ what to look for.
   line and no exit. In game CONFIRMED 2026-11-08 18:20 (S6-036): that line, no exit — then B41.
 
 ## B40 — HDR "blown out / very dark" whatever DLSS and the render scale do (DXVK Vulkan present)
+- **STATUS 2026-11-09: NOT the cause on ACO DXVK.** The S6-042 run had Windows HDR ON from launch (layered,
+  DXVK 2.5.3) and the picture was still wrong; the player: Windows switches itself (and the monitor) to HDR
+  when the game turns HDR on. The guard below was REMOVED in S6-043 - it only took HDR away from a launch on
+  an SDR desktop. The mechanism (DXVK claims HDR10) is true; the cause of the symptom is OPEN, isolated to
+  NVIDIA's Vulkan presentation of an FP16 EXTENDED_SRGB_LINEAR swapchain on driver 616.64 (native DXGI FP16
+  right on the same machine and game). Discriminating test: ACO DXVK `tools/hdr-present-test` (one card
+  through DXGI FP16 / Vulkan FP16 / Vulkan HDR10 / DXGI HDR10). Ask the player what the machine does
+  before inferring it from reads taken between sessions. The text below is the superseded diagnosis.
 - **Symptom:** the game's HDR looks wrong — dark, highlights clipped — with DLSS off, at any scale,
   and RenoDX's tonemapping barely moves it.
 - **Cause (mechanism CONFIRMED in source 2026-11-08; in-game fix HYPOTHESIS):** on DXVK's Vulkan
