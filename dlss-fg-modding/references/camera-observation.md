@@ -117,8 +117,8 @@ city spot (~71 fps): ~2,800 maps/frame on 10 contexts, `observe 1144 us/frame co
 shadow writes, running with the player's FG switch OFF because only the build gated it. S6-047 compiled FG out
 (no hooks) and the session, with DLSS switched off too (`evaluate 0 calls`), still ran 12.9-13.9 ms = 72-77 fps
 against 100-110 for the vanilla game on native D3D11 - and DXVK 2.5.3 ALONE ran 120+ there. So the loss is in
-the mod stack (ReShade, the add-ons, the loaders), not DXVK; which part is OPEN (the worked example's
-DECISIONS §37 ladder). A first reading blamed DXVK because the DXVK-alone rung was skipped. Two rules stand: gate observation on FG actually being on, so a player who
+the mod stack, not DXVK: the ladder found RenoDX (ReShade alone 120s, + RenoDX 75-80; `dlss-modding`
+B12, the worked example's DECISIONS §37). A first reading blamed DXVK because the DXVK-alone rung was skipped. Two rules stand: gate observation on FG actually being on, so a player who
 turns FG off pays nothing; and price a CPU-bound fps loss with a full ladder in one spot - DXVK alone, then
 one layer at a time - never by comparing the stack against the native game: DXVK alone can be FASTER than
 native D3D11 on a deferred-context engine (here 120+ vs 100-110). On native D3D11 the

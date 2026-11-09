@@ -98,6 +98,13 @@ B35-B37 transparents and the edge smear · B39 DXVK ≥ 2.7 × ReShade crash · 
   reusable everywhere.
 - **Fix:** compile core's draw handlers out; lean game handlers (integration §5). Mind the ordering
   trap (module handlers run before core's).
+- **The same class, a co-installed add-on — VERIFIED 2026-11-09 (ACO on DXVK 2.5.3, CPU-bound city):** DXVK
+  alone 120+ fps; + our ReShade fork alone 120s; + RenoDX (Origins/Odyssey mod, 2026-07-14 build) 75-80. RenoDX's
+  `mods::shader` (pipeline cloning, cbuffer injection) turns on per-draw and per-bind tracking (`utils::state`,
+  `command_action`, `descriptor`, `pipeline_layout`) on all ten deferred-context threads, and its in-game "Off"
+  keeps every hook. Our own DLSS add-on added only ~5 fps on top. **Rule:** before blaming your mod for a
+  CPU-bound loss, walk the ladder with each co-installed add-on alone (ReShade alone first); the empty
+  overlay of a UI-stripped ReShade fork with no add-ons is expected, not a failed load.
 
 ## B13 — HDR blown out, crushed blacks, calibration sliders dead (DXVK)
 - **Cause, three nested:** `dxgi.enableHDR` missing; the game never calls `SetColorSpace1` (native
