@@ -105,6 +105,10 @@ B35-B37 transparents and the edge smear · B39 DXVK ≥ 2.7 × ReShade crash · 
   keeps every hook. Our own DLSS add-on added only ~5 fps on top. **Rule:** before blaming your mod for a
   CPU-bound loss, walk the ladder with each co-installed add-on alone (ReShade alone first); the empty
   overlay of a UI-stripped ReShade fork with no add-ons is expected, not a failed load.
+  **Fixed by a current RenoDX:** the 2026-11-09 nightly (`github.com/clshortfuse/renodx` releases,
+  `nightly-YYYYMMDD`) runs at 120s in the same place. The game mod's own source had not changed since
+  July (Nexus shows July); the cost was in RenoDX's shared framework, which nightlies rebuild every
+  mod against. Check a RenoDX's build date before measuring anything CPU-bound.
 
 ## B13 — HDR blown out, crushed blacks, calibration sliders dead (DXVK)
 - **Cause, three nested:** `dxgi.enableHDR` missing; the game never calls `SetColorSpace1` (native
