@@ -123,6 +123,13 @@ DXVK cannot ask Windows there (B40). Read Windows' own state (DisplayConfig adva
 read-only) before diagnosing any HDR picture; the native presenter (§12) reports the truth. On ACO this
 was NOT the cause of the broken HDR (B40 status, 2026-11-09): Windows turns HDR on with the game.
 
+**The ACO cause, found by Thrayant 2026-11-09 — VERIFIED by his eyes: the driver flag "Allow promoting DXVK to
+DXGI".** Set, HDR on the Vulkan path (layered present method) looks as it did in September. The ACO profile
+then holds `0x20324987 = 0x00080004` (UserSpecified), the Vulkan/OpenGL present-method flags word - unnamed
+by NVAPI, used by NVIDIA's own profiles (NVcore DECISIONS D14). A broken DXVK HDR picture with right game
+output: read the game profile's DRS (`NVcore	ools\drs_profile_probe.py snapshot`, read-only) and diff
+it against a known-good snapshot before chasing presentation formats. The setting is the user's to change.
+
 ## §6b Silencing a shipping stack's logs
 Your add-on and shims: your `#define`. ReShade: `[INSTALL] Logging=0`. DXVK: only the
 `DXVK_LOG_LEVEL` env var, set from a DLL the game imports — and **verify the value against the

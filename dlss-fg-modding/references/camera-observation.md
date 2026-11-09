@@ -112,6 +112,12 @@ per-map tracker work on caches the game keeps cold (~190 ns in the bench's hot l
 call: the remaining ~1.1 ms of worker CPU does not move frame time at the cap, and the next 2x needs a
 cache-oriented tracker layout that fps cannot show.
 
+**OPEN 2026-11-09 (ACO S6-046): uncapped and CPU-bound it may show.** At Thrayant's CPU-limited city spot
+(~71 fps, his reference 80-90): ~2,800 maps/frame on 10 contexts, `observe 1144 us/frame copy 190 us/frame`,
+1.8 MB/frame shadow writes - and it ran with the player's FG switch OFF, because observation was gated only
+by the build. S6-047 compiles FG out to test whether this moves fps. Whatever it shows: gate observation
+on FG actually being on, so a player who turns FG off pays nothing for it.
+
 ## §8. Converting the observed rows into DLSS-G's camera — VERIFIED 2026-09-11 (Stage B, Stage D5)
 
 **Rule.** Convert in one FP64 component shared by the harness and the game, checked value by value
