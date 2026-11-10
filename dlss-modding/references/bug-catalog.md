@@ -293,6 +293,14 @@ event when the context type changes.
   offset = K +60% error over the moving image, F +15%; jitter left in the MVs = K +44% panning, +83% still.
   A mod's reconstructed/decoded MVs that F tolerates can make K smear where a native integration does not —
   measure the MVs (still camera: mean |mv| should be ~0) before blaming the preset.
+- **Exposure is not the edge cause (VERIFIED offline 2026-11-10):** the 310.6 guide (§3.9) says only J and K read
+  `pInExposureTexture` (L always auto-exposes) — a tempting match for "K/J smear, L clean". Harness HDR input
+  (scRGB x2.54, IsHDR): edge profile identical for exposure 1.0, the guide's formula and AutoExposure. At x8 a fixed
+  1.0 costs ~16% interior error and auto restores it — worth AutoExposure on very bright post-tonemap HDR input.
+- **Check what the colour input carries when DLSS sits at a late stretch:** a mod that upscales at the final
+  composite feeds DLSS the FINISHED low-res frame. Screen-anchored post effects (vignette, lens, grain) do not follow
+  the MVs and a history-trusting preset smears them at the edges. Diff the pre-post TAA input against the finished
+  frame before tuning the preset (ACO DXVK S6-061 capture).
 
 ## B37 — B36 confirmed from FSR FG's blend overlay (2026-09-05)
 A frame-border band under FG has two co-located causes: FSR's outside gates (outpainting) and the
