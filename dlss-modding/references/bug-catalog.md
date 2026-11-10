@@ -289,6 +289,10 @@ event when the context type changes.
   buffer (0 when the reprojection leaves the frame, +1 per frame), feathered back to K over N frames
   (ACO DXVK S6-059, DECISIONS §54-§55). A mirrored/clamped FAKE guard band is much worse (DLSS trusts it).
   Harness traps: jitter sign and jitter-free MVs (`prev - (centre + jitter)`) — check a still camera first.
+- **K is ~4x more sensitive to motion-vector error than F (VERIFIED offline 2026-11-10):** 3% scale or 0.5 px
+  offset = K +60% error over the moving image, F +15%; jitter left in the MVs = K +44% panning, +83% still.
+  A mod's reconstructed/decoded MVs that F tolerates can make K smear where a native integration does not —
+  measure the MVs (still camera: mean |mv| should be ~0) before blaming the preset.
 
 ## B37 — B36 confirmed from FSR FG's blend overlay (2026-09-05)
 A frame-border band under FG has two co-located causes: FSR's outside gates (outpainting) and the
