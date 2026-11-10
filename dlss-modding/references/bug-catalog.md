@@ -281,6 +281,14 @@ event when the context type changes.
   nothing and added a seam.
 - **Answer:** the preset. K (sharp, smears), F (clean, cheaper, softer), L/M (clean, ~50% fps at DLAA
   on Ampere), or a newer DLL's J/K weights.
+- **2026-11-10 update (VERIFIED offline, ground-truth harness `D:\Claude-data\dlss-edge`):** not the starved
+  strip alone — K draws SEAMS between the strips of content that entered on successive frames (one strip per
+  frame of reveal) and drags dark edges through them; the age bands form the reported quadrilateral. A one-frame
+  real guard band still shows the next seam; replacing only age-0 pixels (P4-025) cannot help. **Lever under test
+  (HYPOTHESIS until a run):** evaluate F beside K and show F where content is young, by a per-pixel content-age
+  buffer (0 when the reprojection leaves the frame, +1 per frame), feathered back to K over N frames
+  (ACO DXVK S6-059, DECISIONS §54-§55). A mirrored/clamped FAKE guard band is much worse (DLSS trusts it).
+  Harness traps: jitter sign and jitter-free MVs (`prev - (centre + jitter)`) — check a still camera first.
 
 ## B37 — B36 confirmed from FSR FG's blend overlay (2026-09-05)
 A frame-border band under FG has two co-located causes: FSR's outside gates (outpainting) and the
