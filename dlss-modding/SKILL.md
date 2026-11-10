@@ -118,6 +118,7 @@ Conventions that are routinely wrong:
 | fire/particles ghost | transparents carry no MVs; the game's mask may not mark them | B10 |
 | vignette, sky moiré | preset artifact class | B7 |
 | border band smears on pans (K/J) | preset behaviour, not starvation | B36, methodology §16 |
+| K/J smear on ground while panning, sky clean, bands on both sides | screen-fixed effect (vignette) in DLSS's input | B42 |
 | perfect counters, unchanged picture | `CopyResource` format mismatch, or copying into a bound RT | B26, B27 |
 | picture frozen on frame one, HUD live | deferred-context latch on an immediate-context pass | B30 |
 | ghost for a frame after loading screens | `InReset` never set | B34 |

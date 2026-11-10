@@ -395,3 +395,18 @@ what to look for.
   + `dxvk.enableDescriptorBuffer = False` (legacy model; costs DXVK's newer CPU path).
 - **Verify:** the repro's arms; in game `dlss/vk: driver descriptor heap bind READY`, no nvlddmkm 153
   after the first evaluate, a correct picture at DLAA and below.
+
+## B42 — K/J smear and "quadrilateral" bands on textured ground while panning; sky fine with Edge assist
+- **Symptom:** after B36's Edge assist, the sky is clean but sand/ground still smears on pans, on the side content
+  ENTERS and the side it LEAVES, with nested rectangular bands. F and L show none of it.
+- **Cause (VERIFIED 2026-11-10, ACO DXVK S6-061 capture + RenderDoc):** a SCREEN-FIXED effect baked into DLSS's colour
+  input. ACO's TAA input is post-tonemap and its `HdrLightingPass` applies the vignette
+  `pow(1 - |uv-0.5|^2, cameraParams.x)` before the LUT. Content changes brightness as it crosses the screen, which no
+  motion vector describes; K trusts history and lags it (4-5.5/255 low-frequency lag), F/L reject it.
+- **Found by:** a capture of DLSS's real inputs replayed offline (matched the game's output to 0.1/255), then
+  regressing the input's frame-to-frame change on screen displacement: a smooth symmetric profile = a vignette.
+  `blur(output) - blur(input)` maps show the lag. Then the writer of the TAA input in a RenderDoc capture.
+- **Fix:** take the effect out of DLSS's input at its source (here: that draw issued with a cbuffer copy whose
+  exponent is 0) and re-apply it after DLSS through the game's own LUT (grey-axis inverse + LUT delta).
+- **Generalises:** in any late-TAA engine (post-tonemap TAA), list everything the TAA input carries that is anchored
+  to the screen (vignette, lens dirt/flares, grain, chromatic aberration) before tuning the preset.
