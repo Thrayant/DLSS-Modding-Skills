@@ -271,3 +271,20 @@ the order matters: the one that changed our repo is the last.**
 
 Upstream has stated its frame-generation route will not support Vulkan; the Vulkan route is the caller's
 own bridge, as it was for 310.1.
+
+## Another generator behind the same interface: ANR FG (VERIFIED offline 2026-11-13, ACO DXVK S6-065)
+
+- **What it is:** Apex Compute's ANR FG (github.com/apex-compute/ANR, closed beta) ships as a **DLSS-G provider** - an
+  `nvngx_dlssg.dll` that exports NGX's own D3D12 and **Vulkan** entry points (`NVSDK_NGX_VULKAN_Init`,
+  `PopulateParameters_Impl`, `CreateFeature`/`CreateFeature1`, `EvaluateFeature`, `ReleaseFeature`, `Shutdown1`) and
+  reads the same `DLSSG.*` parameters. It is Vulkan compute (cooperative matrix on Ampere), so RTX 20/30 need no proxy.
+- **Driving it from a mod:** load it by full path (its programs/kernels sit beside it), `Init` it on the game's device
+  with the instance/device proc addresses, keep your own `NVSDK_NGX_Parameter` map (it exports no Allocate), and compile
+  the SDK's `NGX_VK_CREATE_DLSSG`/`NGX_VK_EVALUATE_DLSSG` in a separate translation unit with
+  `NVSDK_NGX_VULKAN_CreateFeature` / `NVSDK_NGX_VULKAN_EvaluateFeature_C` `#define`d to wrappers around its exports -
+  every input then reaches it exactly as it reaches DLSS-G. Worked example: `AC Origins DLSS (DXVK)` `src/anr_fg_vk.*`,
+  offline probe `tools/anr-probe` (replays a DLSS-G replay clip through it).
+- **Measured (RTX 3090, 3440x1440 from 1720x720, ACO clip):** 2.06 ms per generated frame back to back, vs DLSS-G 310.9.16
+  3.3-3.4 (default) and 2.1 (preset C). Time single evaluates back to back: one every second read 31-38 ms (GPU idle
+  clocks). Output identical with or without `VK_KHR_cooperative_matrix`/optional features enabled on the device. It
+  writes `nr_fg-*.log` beside its DLL - install it outside a game folder that must stay clean.
