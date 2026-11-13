@@ -1,4 +1,4 @@
-# DLSS SR bug catalogue — B1-B41
+# DLSS SR bug catalogue — B1-B43
 
 Every entry was hit and root-caused on a shipped integration (ACO unless stated). Numbers are never
 reused. Format: **Symptom · Cause · Found by · Fix · Verify.** The physics (resource reuse,
@@ -8,7 +8,8 @@ other costumes. If nothing matches, start a hypothesis ledger (methodology §7).
 ## Contents
 B1-B10 image · B11-B12 performance · B13 HDR on DXVK · B14-B18 DXVK and environment · B19-B24
 delivery and pairing · B25, B38 crashes · B26-B32 silent ports · B33 driver deadlock · B34 reset ·
-B35-B37 transparents and the edge smear · B39 DXVK ≥ 2.7 × ReShade crash · B40 HDR on an SDR desktop · B41 DXVK 3.x descriptor heap × NGX
+B35-B37 transparents and the edge smear · B39 DXVK ≥ 2.7 × ReShade crash · B40 HDR on an SDR desktop · B41 DXVK 3.x descriptor heap × NGX ·
+B42 a screen-fixed vignette in the input · B43 an unjittered transparency pass
 
 ---
 
@@ -270,8 +271,17 @@ event when the context type changes.
   the rest shade once per texel and become 2x2 blocks. Measured: intra-block equal 14.6% vs
   inter-block 0.23%.
 - **Rules:** a target's dimensions are not its resolution — multiply by the sample count and read the
-  resolve; the game's particle setting is not the lever (the resolve has no cbuffer). Untried: replace
-  the 7-instruction resolve to interpolate equal-sample texels.
+  resolve; the game's particle setting is not the lever (the resolve has no cbuffer).
+- **Fix (HYPOTHESIS until a run; offline VERIFIED 2026-11-13, ACO DXVK S6-066):** look for the game's OWN per-sample
+  permutation of the same material before writing a resolve. ACO ships both (14045 per-texel, 14043 per-sample):
+  they differ only in `sample` on every `dcl_input_ps[_siv]` and `sample` -> `sample_b ..., cb1[55].x`
+  (gradientAdjustMipBias = -1 in that pass: half-res quads are two render pixels wide, so the per-texel draws are
+  also one mip soft). Rewrite the DXBC (mode bits 11-14: 2/3 -> 6, 4/5 -> 7; opcode 69 -> 74 + a cb operand
+  `0x0020800A, slot, row`; recompute the container checksum), create it beside the original at init_pipeline and
+  bind it at bind_pipeline (ReShade fires it after the game's PSSetShader). Oracle: patched 14045 == 14043 token
+  for token, plus the real D3D11 runtime's CreatePixelShader (it validates the checksum). Harness (B43's): -43%
+  smoke error standing still, -42% panning, together with B43's jitter. `AC Origins DLSS (DXVK)` `src/dxbc_patch.h`.
+- **Check B43 too:** the same pass is usually also unjittered.
 
 ## B36 — The K/J border smear on pans is not history starvation
 - **Refutation 1 (free):** F and L see the identical starved set and do not smear.
@@ -427,3 +437,29 @@ what to look for.
   the game's offline; highlights clipped by contrast > 1 cannot be recovered. Port the METHOD per game
   (`Wildlands DLSS` ARCHITECTURE §6, `AC Origins DLSS` ARCHITECTURE §13): gate on the pass writing the encoding
   you verified (UNORM) and leave FP16/HDR chains and other mods' replacements as shipped.
+
+## B43 — Smoke, fire, dust stay blurry under DLSS while everything else sharpens (an unjittered pass)
+- **Symptom:** below 100% the transparents look like a plain upscale of the render-res frame (soft, some blocks -
+  B35), standing still too, while opaque detail reconstructs. Reactive / particle masks change nothing on K (B10).
+- **Cause (VERIFIED in the capture 2026-11-13, ACO; in-game effect HYPOTHESIS until a run):** the transparency pass is
+  rendered WITHOUT the TAA jitter. ACO's opaque passes carry it in `PassParams.projMatrix(2,1)` (0.000231 = 1/6 px);
+  the transparency pass's own PassParams (gradientAdjustMipBias -1, half size) has 0 there and in every field the
+  jitter feeds. The game's TAA wants that (it treats those pixels as responsive); DLSS is told the whole frame is
+  jittered, so the layer is registered at the wrong sub-pixel offset every frame and never accumulates. NVIDIA's
+  guide: "Ensure that all input to DLSS is properly jittered. This includes secondary passes that might otherwise
+  have not been jittered."
+- **Found by:** diffing the per-pass constant buffer of an opaque draw against a transparent draw in one capture
+  (`cbuffer` on both, raw floats): only jitter-derived fields and pass-specific ones differ.
+- **Fix:** apply the same frame's jitter to that pass's constants, only while DLSS is on. On ACO it touches seven
+  matrices: proj (2,0..1) = J; viewProj, viewNoTranslationProj and both PrevFrame versions, columns 0-1
+  += worldToView[Prev](r,2)*J; inverse-proj row 3 += J*C2V(c,c); clip-to-world row 3 += Jx*row0 + Jy*row1
+  (frustum planes left). Applied to the transparency buffer with the opaque buffer's J it reproduced the game's own
+  jittered matrices EXACTLY - derive, then prove it that way. Delivery: redirect the Map of that cbuffer size to a
+  cached shadow (DXVK's mapping costs microseconds per row to read), patch at Unmap, copy through always. Pair the
+  jitter to the frame (match worldToView bit for bit) and count agreement with the TAA draw's own jitter - in a
+  silent build, on the overlay.
+- **Measured (harness `D:\Claude-data\dlss-edge\bin\smoketest.exe`, K, 50%, smoke with the mod's -2 LOD bias):**
+  jitter alone -10% smoke error (static), -6% walking, ~-2% animated; with B35's fix -43%/-42% still/pan. Animated
+  effects stay the worst whatever is done: no history helps content that changes every frame.
+- **Generalises:** any pass drawn after the main camera's constants were built (particles, decals, water, UI-in-world,
+  outlines) can have its own camera copy - diff its projection against the opaque pass's before blaming DLSS.
