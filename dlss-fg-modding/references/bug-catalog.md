@@ -34,6 +34,8 @@ not established.
 | fps counter doubles with FG on, motion no smoother — the player runs at 100% (DLAA) | B23 |
 | FG ticked, no generated frame and no present-path lines, on DXVK ZenNV / WinNV | B24 |
 | moving the present path to DXVK 3.x: what breaks before anything is seen | B25 (prevented, not observed) |
+| FG on WinNV's native presenter halves the real frame rate | B26 |
+| preset C (FG Lite) selected, no fps change - it used to help | B27 |
 
 ## B1 — The game dies (or faults under a guard) at the first DLSS-G create through the sm86 proxy on Vulkan
 
@@ -367,3 +369,24 @@ not established.
   `src/fg_native.cpp`. HYPOTHESIS until run 36.
 - **Verify:** the `fg-native: interval` line - given ≈ 0.95 × measured, the game's Present call short
   against the frame; the game's frame time with FG on ≈ with it off.
+
+## B27 — Preset C (FG Lite) selected, no fps change: the proxy pins its own ini's preset
+
+- **Symptom:** the mod's preset C (`DLSSG.LiteCandidateBlendingEnabled=1` at create) used to cut DLSS-G's cost by
+  ~38%; after an upstream update it changes nothing ("enabling preset C doesn't provide me with a performance boost
+  which wasn't the case previously"). Creates succeed, the log says preset C.
+- **Cause (VERIFIED 2026-11-13, harness, ACO DXVK S6-069):** dlssg_for_sm86 **0.4.1** pins `dlssg_sm86.ini [DLSSG]
+  Preset` (A/B/C) on every feature, over the game's `DLSSG.*` preset parameters and the driver preset `0x10E41DF1`,
+  and removed 0.4.0's `Auto` (the value that let them through; its INSTALL.en.md, C102, 2026-10-22). It reads the file
+  once, at process start. The installed file said `Preset=A`.
+- **How it was found:** the package's own docs, then the harness with the parameter and the file crossed (proxy041,
+  S6-007 clip, 3440x1440, GPU ms per generated frame, minima): file A + parameter C 3.25; file C + parameter C 2.09;
+  file A + parameter A 3.25; file C + parameter A 2.09. The file alone decides.
+- **Fix:** the mod writes the player's choice into the proxy's file (one value, byte-preserving: upstream's UTF-8 with
+  Chinese comments, never WritePrivateProfileString; sibling + rename) and says it applies at the next launch; what
+  runs this session = the file's value read before the mod first writes it, and the create parameter and any
+  "preset changed -> re-create" logic follow THAT (a pin makes a live re-create pointless). `Auto` / no file: keep the
+  parameter path. ACO DXVK `src/config.cpp` (`sync_proxy_preset`), offline test `tools/proxy-preset-test`.
+- **Verify:** harness numbers above; in game, C after a restart lowers the frame time where the frame is GPU-paced.
+- **Generalises:** after installing a new upstream, re-time every create-time switch the mod sets - the proxy's ini
+  may now override it, silently.

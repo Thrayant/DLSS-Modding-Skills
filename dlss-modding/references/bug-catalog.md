@@ -466,6 +466,14 @@ what to look for.
   execute_secondary_command_list BEFORE the real ExecuteCommandList, so on the immediate context set the frame's
   jitter from noted lists and UpdateSubresource your buffer (contents + jitter) before the particle list runs. Do the
   health check at execution too (the TAA list's jitter vs its frame's), and show it on the overlay in a silent build.
+- **The health check itself was wrong twice (S6-067 -> S6-068, VERIFIED in game 2026-11-13: 100% after the fix):**
+  it required ONE sign convention for both axes, and the capture fixed only y's (its frame's x jitter was 0) - with
+  x flipped, a correct jitter matches only on the Halton phase whose x is 0, ~1 frame in 8, which reads exactly like
+  chance; and it converted NDC with the size of whichever pass left the note (a 128x128 side pass), not the render
+  size. Count the four per-axis sign conventions separately and show the last frame's raw numbers beside the
+  percentage, so a screenshot separates "the check" from "the pairing".
+- **What the player sees (ACO, 2026-11-13):** "the image looks about the same, the biggest visual upgrade was from
+  particle resolution" - as the harness says: B35's fix is 3-4x the jitter's. Set expectations before the run.
 - **Measured (harness `D:\Claude-data\dlss-edge\bin\smoketest.exe`, K, 50%, smoke with the mod's -2 LOD bias):**
   jitter alone -10% smoke error (static), -6% walking, ~-2% animated; with B35's fix -43%/-42% still/pan. Animated
   effects stay the worst whatever is done: no history helps content that changes every frame.

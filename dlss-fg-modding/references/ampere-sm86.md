@@ -274,6 +274,9 @@ own bridge, as it was for 310.1.
 
 ## Another generator behind the same interface: ANR FG (VERIFIED offline 2026-11-13, ACO DXVK S6-065)
 
+> Removed from ACO DXVK in S6-069 the same day at the user's word ("it doesn't work and I don't care about it");
+> the files named below are in that repo's git history (`04a3a24`), not its tree. The method stands.
+
 - **What it is:** Apex Compute's ANR FG (github.com/apex-compute/ANR, closed beta) ships as a **DLSS-G provider** - an
   `nvngx_dlssg.dll` that exports NGX's own D3D12 and **Vulkan** entry points (`NVSDK_NGX_VULKAN_Init`,
   `PopulateParameters_Impl`, `CreateFeature`/`CreateFeature1`, `EvaluateFeature`, `ReleaseFeature`, `Shutdown1`) and
