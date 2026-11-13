@@ -420,3 +420,10 @@ what to look for.
   mean at the edges vs 17.5 without).
 - **Generalises:** in any late-TAA engine (post-tonemap TAA), list everything the TAA input carries that is anchored
   to the screen (vignette, lens dirt/flares, grain, chromatic aberration) before tuning the preset.
+- **Second game, same family (2026-11-13, HYPOTHESIS until his run):** Ghost Recon Wildlands' tonemap `0x0B34EFD7`
+  (AnvilNext 2) has it too, read straight off the bytecode: `V = (1 - ((u-.5)^2 + min(v-.5,0)^2))^cb5[1].x` - the
+  vertical term only in the TOP half - before a closed-form curve with no LUT. There the re-application inverts
+  the grade analytically (saturation keeps Y, so it is a fixed point; the curve is a quadratic) - 0.06/255 from
+  the game's offline; highlights clipped by contrast > 1 cannot be recovered. Port the METHOD per game
+  (`Wildlands DLSS` ARCHITECTURE §6, `AC Origins DLSS` ARCHITECTURE §13): gate on the pass writing the encoding
+  you verified (UNORM) and leave FP16/HDR chains and other mods' replacements as shipped.
