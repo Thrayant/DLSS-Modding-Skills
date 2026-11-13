@@ -479,3 +479,8 @@ what to look for.
   effects stay the worst whatever is done: no history helps content that changes every frame.
 - **Generalises:** any pass drawn after the main camera's constants were built (particles, decals, water, UI-in-world,
   outlines) can have its own camera copy - diff its projection against the opaque pass's before blaming DLSS.
+- **Before porting B35/B43 to a sibling engine, check what happens to the MSAA buffer (VERIFIED 2026-11-13,
+  Wildlands):** Origins DE-INTERLEAVES its half-res 4x MSAA transparency target (sample = full-res pixel), so per-sample
+  shading restores full resolution. Wildlands (same engine family) RESOLVES it - the reader's viewport and target are
+  1720x720, then a half-res filter and a full-res composite - so per-sample shading is averaged away and the jitter
+  is moot: nothing to port. One trace line (the reader's viewport and RT size) decides it.
