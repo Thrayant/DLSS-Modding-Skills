@@ -272,7 +272,8 @@ event when the context type changes.
   inter-block 0.23%.
 - **Rules:** a target's dimensions are not its resolution — multiply by the sample count and read the
   resolve; the game's particle setting is not the lever (the resolve has no cbuffer).
-- **Fix (HYPOTHESIS until a run; offline VERIFIED 2026-11-13, ACO DXVK S6-066):** look for the game's OWN per-sample
+- **Fix (VERIFIED in game 2026-11-13, ACO DXVK S6-066 - Thrayant: fire and smoke "practically native", 262 materials
+  upgraded; the jitter half of B43 was not yet paired right, so this is the visible gain):** look for the game's OWN per-sample
   permutation of the same material before writing a resolve. ACO ships both (14045 per-texel, 14043 per-sample):
   they differ only in `sample` on every `dcl_input_ps[_siv]` and `sample` -> `sample_b ..., cb1[55].x`
   (gradientAdjustMipBias = -1 in that pass: half-res quads are two render pixels wide, so the per-texel draws are
@@ -454,10 +455,17 @@ what to look for.
   matrices: proj (2,0..1) = J; viewProj, viewNoTranslationProj and both PrevFrame versions, columns 0-1
   += worldToView[Prev](r,2)*J; inverse-proj row 3 += J*C2V(c,c); clip-to-world row 3 += Jx*row0 + Jy*row1
   (frustum planes left). Applied to the transparency buffer with the opaque buffer's J it reproduced the game's own
-  jittered matrices EXACTLY - derive, then prove it that way. Delivery: redirect the Map of that cbuffer size to a
-  cached shadow (DXVK's mapping costs microseconds per row to read), patch at Unmap, copy through always. Pair the
-  jitter to the frame (match worldToView bit for bit) and count agreement with the TAA draw's own jitter - in a
-  silent build, on the overlay.
+  jittered matrices EXACTLY - derive, then prove it that way.
+- **Pair the jitter by EXECUTION order, not recording order (VERIFIED wrong the other way, ACO S6-066, 2026-11-13):**
+  patching at Unmap with "the newest jittered pass seen" agreed with the TAA's jitter on 13% of frames = chance for
+  an 8-phase sequence. The particle list held no jittered pass of its own and the game records lists on several
+  threads in no fixed order. What works (S6-067, HYPOTHESIS until his run): read the game's constants at Unmap (a
+  cached shadow - DXVK's mapping costs microseconds a row to read) without changing them; each list notes the jitter
+  written while it was recorded (attach at close_command_list); bind your own constant buffer in place of the
+  pass's (ACO binds slot 1 once per pass) and keep its contents with the list; ReShade raises
+  execute_secondary_command_list BEFORE the real ExecuteCommandList, so on the immediate context set the frame's
+  jitter from noted lists and UpdateSubresource your buffer (contents + jitter) before the particle list runs. Do the
+  health check at execution too (the TAA list's jitter vs its frame's), and show it on the overlay in a silent build.
 - **Measured (harness `D:\Claude-data\dlss-edge\bin\smoketest.exe`, K, 50%, smoke with the mod's -2 LOD bias):**
   jitter alone -10% smoke error (static), -6% walking, ~-2% animated; with B35's fix -43%/-42% still/pan. Animated
   effects stay the worst whatever is done: no history helps content that changes every frame.
