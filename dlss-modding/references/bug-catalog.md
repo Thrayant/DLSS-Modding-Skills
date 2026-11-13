@@ -287,7 +287,9 @@ event when the context type changes.
   real guard band still shows the next seam; replacing only age-0 pixels (P4-025) cannot help. **Lever under test
   (HYPOTHESIS until a run):** evaluate F beside K and show F where content is young, by a per-pixel content-age
   buffer (0 when the reprojection leaves the frame, +1 per frame), feathered back to K over N frames
-  (ACO DXVK S6-059, DECISIONS §54-§55). A mirrored/clamped FAKE guard band is much worse (DLSS trusts it).
+  (ACO DXVK S6-059, DECISIONS §54-§55). It helped the sky, not the sand; the real cause was B42 (a vignette in
+  DLSS's input), and once that was fixed Edge assist was removed (S6-063). Check B42 FIRST.
+  A mirrored/clamped FAKE guard band is much worse (DLSS trusts it).
   Harness traps: jitter sign and jitter-free MVs (`prev - (centre + jitter)`) — check a still camera first.
 - **K is ~4x more sensitive to motion-vector error than F (VERIFIED offline 2026-11-10):** 3% scale or 0.5 px
   offset = K +60% error over the moving image, F +15%; jitter left in the MVs = K +44% panning, +83% still.
@@ -396,7 +398,7 @@ what to look for.
 - **Verify:** the repro's arms; in game `dlss/vk: driver descriptor heap bind READY`, no nvlddmkm 153
   after the first evaluate, a correct picture at DLAA and below.
 
-## B42 — K/J smear and "quadrilateral" bands on textured ground while panning; sky fine with Edge assist
+## B42 — K/J smear and "quadrilateral" bands on textured ground while panning (the screen-fixed vignette)
 - **Symptom:** after B36's Edge assist, the sky is clean but sand/ground still smears on pans, on the side content
   ENTERS and the side it LEAVES, with nested rectangular bands. F and L show none of it.
 - **Cause (VERIFIED 2026-11-10, ACO DXVK S6-061 capture + RenderDoc):** a SCREEN-FIXED effect baked into DLSS's colour
@@ -406,7 +408,15 @@ what to look for.
 - **Found by:** a capture of DLSS's real inputs replayed offline (matched the game's output to 0.1/255), then
   regressing the input's frame-to-frame change on screen displacement: a smooth symmetric profile = a vignette.
   `blur(output) - blur(input)` maps show the lag. Then the writer of the TAA input in a RenderDoc capture.
-- **Fix:** take the effect out of DLSS's input at its source (here: that draw issued with a cbuffer copy whose
-  exponent is 0) and re-apply it after DLSS through the game's own LUT (grey-axis inverse + LUT delta).
+- **Fix (VERIFIED in game 2026-11-13, ACO DXVK S6-062/063 - Thrayant: "Smearing is completely gone"):** take the
+  effect out of DLSS's input at its source (here: that draw issued with a cbuffer copy whose exponent is 0) and
+  re-apply it after DLSS through the game's own LUT (grey-axis inverse + LUT delta). This was the WHOLE pan smear in
+  ACO: with it fixed, B36's Edge assist (preset F beside K by content age) was no longer needed and was deleted.
+- **Re-application traps:** (1) give the post-DLSS pass its OWN view of DLSS's output - S6-062 borrowed the SRV
+  that only RCAS created, so at Sharpness 0 it silently never ran ("After DLSS looks like Off"); (2) gate it on
+  "the source pass was patched recently", not "the patched count moved since the last evaluate" - recording
+  threads run a frame ahead/behind the evaluate. Verify the maths offline against the game's own formula as the
+  oracle, with a poison arm (exponent 0 = no vignette): `D:\Claude-data\dlss-edge\src\vigtest.cpp` (PQ LUT: 0.4/255
+  mean at the edges vs 17.5 without).
 - **Generalises:** in any late-TAA engine (post-tonemap TAA), list everything the TAA input carries that is anchored
   to the screen (vignette, lens dirt/flares, grain, chromatic aberration) before tuning the preset.
