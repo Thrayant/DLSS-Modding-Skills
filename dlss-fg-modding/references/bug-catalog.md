@@ -418,3 +418,20 @@ not established.
   an interpolation. Its -35% GPU time is real; its frames are not motion-compensated.
 - **Fix:** B28's assist rebuilds C's frames along the game's motion too: C + assist beats A alone (orbit 4.9 vs 8.4,
   fast pan 9.6 vs 21.5 x1000 luma error) at ~2/3 of A's GPU time. Without the assist, prefer A.
+
+## B30 — The HUD warps for a moment after frame generation is switched back on (or after any reset)
+- **Symptom:** HUD text (quest text, prompts) is dragged along with the scene on a camera turn right after FG is
+  re-enabled, a loading screen or a cut, then settles. Easy to blame the toggle's plumbing.
+- **Cause (VERIFIED offline 2026-11-17, DLSS-G 310.9.16 + dlssg_for_sm86 0.4.1, ACO DXVK S6-074):** nothing in the
+  toggle itself: the hudless pairs by frame id, the gap reset fires, and DLSS-G outputs the real frame exactly on the
+  reset frame. This runtime ignores the hudless (black, HUD-included, at the reset or for every frame: HUD within 0.1
+  x1000) and learns that the HUD is static from the colour images, again after every reset: on a 4 deg/frame pan the
+  quest text scored 48 / 63 / 42 on the first generated frames after the re-enable vs 0.2-0.5 settled (HDR10 134-240).
+- **Found by:** a ground-truth replay with a mid-clip "FG off" (time gap + reset), an overlay at re-enable, wrong
+  hudless arms, and per-HUD-element scoring per frame (`D:\Claude-data\fg-gt\tools\fgtoggle.ps1`, `fgscore2.py`).
+- **Fix:** HUD LOCK in a post pass over DLSS-G's frame: where a pixel is HUD (back buffer != hudless) in BOTH real
+  frames, fit one unchanged layer, (B_cur - B_prev) = k (H_cur - H_prev) with k = 1 - alpha, reject a residual above ~6
+  codes (animated HUD stays DLSS-G's), and write B_cur + k (bg - H_cur) with bg = the hudless background moved along the
+  game's motion. Opaque HUD becomes the real frame's exactly. Harness: quest text 0.00, whole HUD halved at every speed,
+  moving HUD (scrolling compass, world markers) unchanged. `src/shaders/fg_assist.comp`, DECISIONS §72.
+- **Verify:** the overlay toggle while turning just after re-enabling FG.

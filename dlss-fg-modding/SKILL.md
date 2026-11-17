@@ -78,6 +78,7 @@ description: Retrofitting NVIDIA DLSS Frame Generation (DLSS-G / DLFG) into a ga
 | one long hitch when DLSS-G starts | B4 |
 | screen edges warp / blur on camera turns, smear around characters (310.9.16 on sm86) | B28 |
 | preset C shows a double image when turning | B29 |
+| HUD warps for a moment after FG is switched back on, a load or a cut | B30 |
 | `InvalidParameter` for `multiFrameCount > 1`, or "how do I get 3X" | B5, `graph-executor.md` |
 | our executor's frame black, alternating, or wrong only after the reset frame | B6, B7, B8, B9 |
 | our executor "slower than NVIDIA's runtime" | B10 |
