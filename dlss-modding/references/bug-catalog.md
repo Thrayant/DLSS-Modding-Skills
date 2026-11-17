@@ -511,5 +511,15 @@ what to look for.
   temporal accumulation had smoothed. R10G10B10A2 costs the same 32 bpp; check nothing blends with the scene's alpha
   (2 bits) and keep 8 bits where the result is copied into the game's own 8-bit target. Cost of the round trip
   ~0.1 ms at 1720x720 -> 3440x1440 (3090); AutoExposure itself measured free.
+- **The same bug in FP16 (VERIFIED offline 2026-11-17, ACO native D3D11, P4-032; in-game HYPOTHESIS):** on the
+  vanilla game's NVIDIA HDR path the scene is an R16G16B16A16_FLOAT target - and still PQ: the HDR composite decodes
+  PQ from it, and run 19's picture was right. A mod deriving `hdr` from "format is FP16" passed PQ values to DLSS
+  with IsHDR as if they were light. Harness (`--pq 4`): K's trail 41 (as bad as the 8-bit case), preset L's whole
+  frame error x1.9 (L always runs AutoExposure, which misreads PQ values as light); decoded: K 28, L back to normal.
+  Same fix, decoding from the FP16 snapshot and encoding back into the FP16 output (round trip within one FP16 step).
+  Also check anything else written for "FP16 = linear": ACO's RCAS had an scRGB paper-white round trip for HDR
+  (now its [0,1] path on PQ), and a vignette re-application had refused FP16 as "a different encoding".
+- **SDR is not affected:** the same harness in SDR (gamma 8-bit as LDR) shows no trail; its 0-8 px error is a
+  one-pixel silhouette line also present after the fix.
 - **Timing a LUT pass offline:** feed a graded LUT and a spatially coherent frame. A flat LUT (every lookup one cache
   line) read ACO's vignette pass at 0.18 ms, a noise frame at 0.37 ms; a game-like frame 0.14 ms.

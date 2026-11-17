@@ -68,8 +68,9 @@ recon and lifetime discipline; the failures are silent pictures, not errors.
 | reset | `InReset` on cuts and loading screens | ghost on the first frames after a cut (**B34**) |
 
 Conventions that are routinely wrong:
-- `hdr` means "input colour is linear", decided from the texture format: 8-bit post-tonemap ⇒
-  false, FP16 scRGB ⇒ true.
+- `hdr` means "input colour is linear". The format alone does not say: 8-bit post-tonemap ⇒ false,
+  FP16 scRGB ⇒ true, but an HDR game can store PQ in 8-bit AND in FP16 (ACO does both, B44). Read the
+  encoding off the pass that consumes the colour (the composite's disassembly), not the format.
 - If the TAA fetches history at `uv - mv`, pass `mvs_x/y_scale = -render_width/-render_height` and
   the jitter as stored. If it fetches at `uv + mv`, flip **both** the MV scale and the jitter.
   `-1/-1` scales are almost always a bug.
@@ -105,7 +106,7 @@ Conventions that are routinely wrong:
 | black screen with DLSS on | stale or recycled input resources | B1 |
 | magenta/flat band on distant water, black loading screens | evaluate deferred to Present clobbers post-TAA rendering | B2 |
 | ghosting on movers | zero/wrong MVs | B3 |
-| K only ghosts behind things on pans in HDR; F/L clean | PQ (8/10-bit) colour given to DLSS as LDR | B44 |
+| K only ghosts behind things on pans in HDR; F/L clean (or L soft/off-exposure in HDR) | PQ colour given to DLSS as LDR, or as linear in FP16 | B44 |
 | sky/far pixels smear on pans | MV texture invalid at far depth | B4 |
 | wobble standing still | stale or garbage jitter shadow | B5 |
 | wobble in motion only | jitter sign | B32 |
