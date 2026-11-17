@@ -435,3 +435,17 @@ not established.
   game's motion. Opaque HUD becomes the real frame's exactly. Harness: quest text 0.00, whole HUD halved at every speed,
   moving HUD (scrolling compass, world markers) unchanged. `src/shaders/fg_assist.comp`, DECISIONS §72.
 - **Verify:** the overlay toggle while turning just after re-enabling FG.
+
+## B31 — Frame generation costs 3+ ms per generated frame (and DLSS-G ignores the motion data anyway)
+- **Symptom:** FG at 2X takes a large share of a GPU-bound frame (DLSS-G 310.9.16 preset A 3.26 ms, C ~2.1 ms per
+  generated frame at 3440x1440 on an RTX 3090), and on this stack its output does not use the game's vectors (B28).
+- **Finding (VERIFIED offline 2026-11-17, ACO DXVK S6-075, ground-truth harness):** preset C measured as a plain 50/50
+  blend (B29), so the frame can be built without DLSS-G. A forward-projected generator - each current pixel splatted to
+  mid-time along its own vector with an atomicMax depth test, holes filled from the farthest neighbour's motion, both
+  hudless frames fetched along that motion, each frame's depth deciding which one sees the surface, Catmull-Rom fetches,
+  HUD lock (B30) - beat DLSS-G A + assist on every clip (orbit 1.85 vs 3.03, fast pan 4.27 vs 7.32, x1000 luma) at
+  0.375 ms per generated frame. A GATHERED motion (the vector the current frame has at x) fails wherever something
+  moved across x - a near object under parallax came out half background; forward projection is the step that matters.
+- **Weak spot (measured):** content the game moves without vectors (zeroed-vector region: 14.7 vs DLSS-G ~4) - it is
+  blended; HUD that animates in place cannot move (shown from the current frame).
+- **Fix / use:** ship it beside DLSS-G as a live choice; `src/shaders/fg_own.comp`, `src/dlssg_own_vk.h`, DECISIONS §73.

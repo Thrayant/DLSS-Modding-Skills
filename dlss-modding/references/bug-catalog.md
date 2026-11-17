@@ -523,3 +523,11 @@ what to look for.
   one-pixel silhouette line also present after the fix.
 - **Timing a LUT pass offline:** feed a graded LUT and a spatially coherent frame. A flat LUT (every lookup one cache
   line) read ACO's vignette pass at 0.18 ms, a noise frame at 0.37 ms; a game-like frame 0.14 ms.
+
+## B45 — "Make DLSS lighter" / "rewrite DLSS like the FSR 4 shader overrides"
+- **Measured (2026-11-17, ACO DXVK, NGX Vulkan, 1720x720 -> 3440x1440, RTX 3090):** E 0.65, F 0.67, J/K 1.56, M 2.99
+  (dlssg_for_sm86 INT8 kernels 2.41), L 3.68 ms per frame. K at render 1146x480..3440x1440: 1.55-1.60 ms - the cost is set
+  by the OUTPUT size; a higher render scale costs DLSS nothing.
+- **Why no FSR-4-style rewrite:** FSR 4's network ships as replaceable DXIL/SPIR-V; DLSS's is compiled CUDA (cubins), and
+  the DLSS SDK licence (2a-2b) forbids reverse engineering, disassembly, modification and derivative works. The levers
+  are the preset and the output size. ACO DXVK DECISIONS §73-§74.

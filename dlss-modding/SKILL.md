@@ -135,6 +135,7 @@ Conventions that are routinely wrong:
 | DXVK 3.x: black screen / GPU fault (nvlddmkm 153, device lost) right after DLSS's first frame; offline DLSS output all black | NGX in your own command buffer reads DXVK's descriptor heap | B41 |
 | DXVK ZenNV / WinNV: frame generation or a present hook never runs | native DXGI presenter, no VkSwapchain | `dxvk-vulkan.md` §12 |
 | "the fix didn't work" | stale binary, untaken copy, stale release package | B16 |
+| "make DLSS lighter" / cost per preset / rewrite DLSS like FSR 4 overrides | measured costs; not rewritable | B45 |
 | "hang" | classify it first: a GPU device loss looks identical | methodology §18 |
 | a tester says "can't really tell" | absent instrument; make the variable hot-swappable | methodology §16 |
 
