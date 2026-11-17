@@ -105,6 +105,7 @@ Conventions that are routinely wrong:
 | black screen with DLSS on | stale or recycled input resources | B1 |
 | magenta/flat band on distant water, black loading screens | evaluate deferred to Present clobbers post-TAA rendering | B2 |
 | ghosting on movers | zero/wrong MVs | B3 |
+| K only ghosts behind things on pans in HDR; F/L clean | PQ (8/10-bit) colour given to DLSS as LDR | B44 |
 | sky/far pixels smear on pans | MV texture invalid at far depth | B4 |
 | wobble standing still | stale or garbage jitter shadow | B5 |
 | wobble in motion only | jitter sign | B32 |

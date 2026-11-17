@@ -484,3 +484,25 @@ what to look for.
   shading restores full resolution. Wildlands (same engine family) RESOLVES it - the reader's viewport and target are
   1720x720, then a half-res filter and a full-res composite - so per-sample shading is averaged away and the jitter
   is moot: nothing to port. One trace line (the reader's viewport and RT size) decides it.
+
+## B44 — Preset K ghosts behind things the camera pans past; F and L do not (PQ handed to DLSS as LDR)
+- **Symptom:** in HDR, with K only, a moving camera leaves the foreground's texture smeared over the background it
+  reveals (third-person orbit: the character's light bands trailed into the sand). F, L and an SDR session are clean.
+  Easy to dismiss as "K just ghosts": K does ghost more than L in native games too, so check this first anyway.
+- **Cause (VERIFIED offline 2026-11-17, ACO DXVK; in-game HYPOTHESIS until a run):** the game's HDR colour grading
+  writes the scene PQ-encoded into an 8-bit target, and that target is DLSS's colour input with IsHDR off. PQ puts
+  SDR-range content in ~0..0.58 of the code range, so the contrast between foreground and revealed background that
+  DLSS's history rejection keys on is roughly halved; K, which trusts history most (B36: ~4x F's sensitivity),
+  keeps the foreground's history there.
+- **Found by:** a harness scene with DISOCCLUSION (a camera orbiting a character; a pure rotation reveals nothing
+  behind anything and cannot show it), then one input at a time: linear depth, the game's 12-bit motion packing, and
+  8-bit PQ. Only PQ produced the ghost; the per-side error near the silhouette and a zoomed crop both show it.
+- **Find it in your game:** what format and encoding is DLSS's colour input in HDR mode? An 8-bit or 10-bit UNORM
+  target in an HDR session is PQ (or another curve) until proven otherwise; the pass that reads it later (the
+  composite) decodes it, and its disassembly names the curve. `hdr` from "format is FP16" misses this case.
+- **Fix:** decode to linear (ST 2084 -> nits/80) into an FP16 ring before the evaluate, evaluate with IsHDR +
+  AutoExposure (exposure 1.0, the guide's formula and auto were equally clean offline), write NGX's output to an FP16
+  texture and re-encode it to the target's curve before anything downstream reads it. Gate per frame on what the game
+  says (ACO: the HDR composite shader drew), so an SDR session keeps LDR mode. Offline: 0/262,144 channels differ
+  over the round trip with the mod's own bytecode. K's revealed-side error -22%, occlusion-edge -31%; L/F unchanged.
+  ACO DXVK S6-071, `src/shaders/pq_linear.hlsl`, DECISIONS §69.
