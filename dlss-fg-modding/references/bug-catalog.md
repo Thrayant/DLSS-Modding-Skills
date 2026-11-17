@@ -390,3 +390,31 @@ not established.
 - **Verify:** harness numbers above; in game, C after a restart lowers the frame time where the frame is GPU-paced.
 - **Generalises:** after installing a new upstream, re-time every create-time switch the mod sets - the proxy's ini
   may now override it, silently.
+
+## B28 — Screen edges warp ("blurred, swirled") and background smears around characters on camera turns
+- **Symptom:** with FG on, fast turns leave a blurred, swirling band along the screen borders and a smear where
+  background is revealed beside the character; worse the faster the turn. Native-looking otherwise.
+- **Cause (VERIFIED offline 2026-11-17, ACO DXVK, DLSS-G 310.9.16 through dlssg_for_sm86 0.4.1 on an RTX 3090):** on
+  this path DLSS-G does NOT use the game's motion vectors, depth, camera matrices or hudless at all - zero, negated,
+  doubled or full-resolution vectors, depth x0/x10, identity matrices and a black hudless all move the generated frame
+  by ~0.03 of a level. It interpolates from the two colour images alone, and that estimate fails near the borders
+  (at 4 deg/frame the outer band is worse than repeating the frame) and in disocclusions. So no input fix can help.
+  (Whether native Ada/Blackwell DLSS-G uses them is unknown; on sm86 it does not.)
+- **Found by:** a ground-truth FG harness - render 4 real frames plus the TRUE half-way frames, write them in the live
+  packet's formats (camera through the mod's own converter), replay through the game's runtime + proxy, score against
+  the truth - then a poison arm on every input. Every "identical" result needs one (the earlier "raw R16G16 motion is
+  bit-identical to pixels/size" check was this finding in disguise).
+- **Fix (ACO DXVK S6-073, `src/shaders/fg_assist.comp`, `src/dlssg_assist_vk.h`):** after DLSS-G, rebuild each pixel
+  from the two real HUDLESS frames along the game's vectors (cur(x - d/2), prev(x + d/2), on-screen only), keep it
+  only where the two candidates agree (luma within 6..16 codes) and the motion is non-trivial (|d/2| >= 8 px for full
+  weight), and leave HUD pixels (back buffer != hudless in either frame) as DLSS-G made them. Offline: whole-frame error
+  3-4x lower on pans, orbits and strafes, near-character background ~40% lower, HUD unchanged, ~0.15 ms per frame at
+  3440x1440. Keep a copy of the previous frame's model colour and hudless; skip across gaps, resets, format changes.
+- **Verify:** a live overlay toggle while turning; the interval line counts assisted frames.
+
+## B29 — Preset C (FG Lite) shows a double image on every turn
+- **Cause (VERIFIED offline 2026-11-17, same stack as B28):** C's generated frame is the 50/50 blend of the two real
+  frames to 0.23 of a level, at every pan speed tried, with the proxy's optimized kernels on or off - a cross-fade, not
+  an interpolation. Its -35% GPU time is real; its frames are not motion-compensated.
+- **Fix:** B28's assist rebuilds C's frames along the game's motion too: C + assist beats A alone (orbit 4.9 vs 8.4,
+  fast pan 9.6 vs 21.5 x1000 luma error) at ~2/3 of A's GPU time. Without the assist, prefer A.

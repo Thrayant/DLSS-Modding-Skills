@@ -76,6 +76,8 @@ description: Retrofitting NVIDIA DLSS Frame Generation (DLSS-G / DLFG) into a ga
 | a preset C / FG Lite option, DLSS or FG on/off switches, the feature after an HDR or resolution change | `live-integration.md` §10, `ngx-dlssg-contract.md` (Create) |
 | INT8 super resolution "does nothing" | `ampere-sm86.md` 0.4.0 item 6 — HDR input only |
 | one long hitch when DLSS-G starts | B4 |
+| screen edges warp / blur on camera turns, smear around characters (310.9.16 on sm86) | B28 |
+| preset C shows a double image when turning | B29 |
 | `InvalidParameter` for `multiFrameCount > 1`, or "how do I get 3X" | B5, `graph-executor.md` |
 | our executor's frame black, alternating, or wrong only after the reset frame | B6, B7, B8, B9 |
 | our executor "slower than NVIDIA's runtime" | B10 |
