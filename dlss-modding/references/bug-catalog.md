@@ -506,3 +506,10 @@ what to look for.
   says (ACO: the HDR composite shader drew), so an SDR session keeps LDR mode. Offline: 0/262,144 channels differ
   over the round trip with the mod's own bytecode. K's revealed-side error -22%, occlusion-edge -31%; L/F unchanged.
   ACO DXVK S6-071, `src/shaders/pq_linear.hlsl`, DECISIONS §69.
+- **Re-encode into 10 bits when the result goes to a texture you own (ACO S6-072):** 8-bit PQ keeps 18 levels between
+  100 and 200 nits (8-bit sRGB: 69), so quantising DLSS's FP16 output back to 8-bit PQ re-bands skies that its
+  temporal accumulation had smoothed. R10G10B10A2 costs the same 32 bpp; check nothing blends with the scene's alpha
+  (2 bits) and keep 8 bits where the result is copied into the game's own 8-bit target. Cost of the round trip
+  ~0.1 ms at 1720x720 -> 3440x1440 (3090); AutoExposure itself measured free.
+- **Timing a LUT pass offline:** feed a graded LUT and a spatially coherent frame. A flat LUT (every lookup one cache
+  line) read ACO's vignette pass at 0.18 ms, a noise frame at 0.37 ms; a game-like frame 0.14 ms.
