@@ -267,6 +267,13 @@ of the DEPLOYED file says what the player runs. The acceptance here was: both bi
 build marker and the new log name, and zero occurrences of the old integration's name, its DLL's name or
 its log's name. It costs one script and it is the only check that cannot be fooled by a stale deploy.
 
+**The reverse also bites: a REUSED name inherits the retired one's cleanup.** VERIFIED 2026-11-17 (S6-075/076).
+S6-069 retired ANR FG's `[FrameGeneration] Generator` key with a delete line in `save()`; S6-075 brought back a
+`Generator` key for its own frame generator, written two lines ABOVE that delete. The overlay switch worked live
+and every save erased it, so the game always restarted on DLSS-G - silent, because the default is a valid value.
+Before reusing any retired key, section or file name, grep for every line that still names it (cleanups,
+migrations, deploy refusals), and test the round trip: change it in the overlay, restart, read it back.
+
 **Keep the surviving grep hits deliberate.** A repo-wide search after the removal still returned 18
 lines, and every one earns its place: the retired vendor's attribution for an algorithm reimplemented in
 your own code, a sibling project's real folder name, and the migration code that must NAME the old

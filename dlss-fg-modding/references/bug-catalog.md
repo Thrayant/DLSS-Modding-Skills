@@ -448,4 +448,5 @@ not established.
   moved across x - a near object under parallax came out half background; forward projection is the step that matters.
 - **Weak spot (measured):** content the game moves without vectors (zeroed-vector region: 14.7 vs DLSS-G ~4) - it is
   blended; HUD that animates in place cannot move (shown from the current frame).
-- **Fix / use:** ship it beside DLSS-G as a live choice; `src/shaders/fg_own.comp`, `src/dlssg_own_vk.h`, DECISIONS §73.
+- **Fix / use:** ship it beside DLSS-G as a live choice. Named **Vector** since S6-076 ("Own" in S6-075):
+  `src/shaders/fg_vector.comp`, `src/fg_vector_vk.h`, `[FrameGeneration] Generator = DLSSG | Vector`, DECISIONS §73, §75.
