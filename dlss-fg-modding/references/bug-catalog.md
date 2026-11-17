@@ -450,3 +450,28 @@ not established.
   blended; HUD that animates in place cannot move (shown from the current frame).
 - **Fix / use:** ship it beside DLSS-G as a live choice. Named **Vector** since S6-076 ("Own" in S6-075):
   `src/shaders/fg_vector.comp`, `src/fg_vector_vk.h`, `[FrameGeneration] Generator = DLSSG | Vector`, DECISIONS §73, §75.
+- **S6-077, the generator rebuilt (VERIFIED offline 2026-11-18, 13 ground-truth clips, DECISIONS §76).** Each step
+  scored alone on the harness. Luma error x1000, S6-076 -> S6-077:
+  - **The camera's exact halfway pose** was the biggest single gain: fast pan 4.27 -> 2.16, fast orbit 3.80 -> 1.86.
+    - Screen-space halving is wrong under perspective: up to ~4 px at the edges of a 21:9 view turning 4 deg/frame.
+    - The halfway pose comes from clipToPrevClip: T = P^-1 C P is rigid; take the half rotation (quaternion
+      halfway to identity) and t_h = (R_h + I)^-1 t. Self-check: c2m^2 = clipToPrevClip to 1e-7.
+    - Object motion is halved linearly on top: (c - mv) - camera-only previous position.
+  - **Uncovered background found IN the previous frame** gave thin poles 2.85 -> 2.32 and silhouettes 12 -> 5.5.
+    - It uses fixed-point iteration on the previous depth, with static surfaces and the camera alone:
+      mid = c2m * c2p^-1 * prev.
+    - The old fill took the farthest neighbour's motion, which showed sky through a pillar a near pole had just
+      uncovered.
+    - A wider neighbour search measured no better, because the holes are wider than any window.
+  - **A per-pixel candidate search** (the splat's distinct surfaces, refined by one fixed-point step through a
+    render-res displacement image, nearest match wins) plus a **clean-edge test** (a frame's sample counts only
+    with no nearer surface in its 2x2 texels): this removed a dark seam beside silhouettes (anti-aliased edge colour
+    on a "visible" sample).
+  - **Rejected, measured:**
+    - Preferring the current frame where both agree: worse.
+    - Running the search only at edges: faster, but it lost the refinement inside surfaces.
+    - **The quadratic (uniform-acceleration) camera**: accelerating pan 4.69 -> 1.94, but 15% frame-time jitter
+      made it 1.26 -> 3.67. A game's dt jitter reads as acceleration, so it stays off.
+  - Cost about 1.5x S6-076 (all under GPU load). The search was 2 ms run naively; a displacement image, one step
+    and merged duplicates brought it to +0.5 ms.
+

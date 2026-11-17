@@ -322,3 +322,19 @@ Three things that generalise:
   kept clip, and read the same three lines as always (`kernel 66 … launched 3 times`, `clean exit`,
   `Harness exit 0`). The replay input is the one clip kept whole on purpose — know which input that
   is before pruning, or the harness loses the ability to prove itself.
+
+## §14. Build the stress clip that names the defect before tuning the algorithm — VERIFIED 2026-11-18 (S6-077)
+
+**Rule.** A ground-truth harness only finds what its clips contain.
+- **Find the defect.** Add the case (a moving character, thin poles under parallax, an accelerating camera,
+  uneven frame times), score every variant on all clips, then crop the worst 64x64 blocks (`fgworst.py`,
+  `fgdiff.py` in `D:\Claude-data\fg-gt\tools`). Look before theorising.
+- **Score a fix against the harm it can do.** A fix that wins on one clip needs a clip built to hurt it:
+  the quadratic camera halved the accelerating pan and then lost 3x on the frame-time-jitter clip.
+- **Time it.** Per-pixel searches at display resolution cost ms: time each flag separately (`fgtime.ps1`).
+
+**Incident.**
+- **Silhouette error.** The crop showed it was a seam of anti-aliased edge colour, not a wrong surface. The fix
+  was a visibility test, not a better search.
+- **Thin-pole error.** The crop showed sky through a pillar. Uncovered regions are wider than any neighbour
+  window, so the fix searches the previous frame instead.
