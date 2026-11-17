@@ -112,7 +112,7 @@ description: Retrofitting NVIDIA DLSS Frame Generation (DLSS-G / DLFG) into a ga
 | File | Read it when |
 |---|---|
 | `references/methodology.md` | Planning any step: the rules that took DLSS-G from a faulting create to 2X on screen, HDR, and the old interpolator gone. §4-§7 first, §12 before any cleanup; §1-§3 are the original design facts. |
-| `references/bug-catalog.md` | Before diagnosing any symptom: B1-B27, symptom → cause → evidence → fix → verify. |
+| `references/bug-catalog.md` | Before diagnosing any symptom: B1-B30, symptom → cause → evidence → fix → verify. |
 | `references/ngx-dlssg-contract.md` | Writing the create or evaluate call: every parameter from the 310.6 headers, what 310.1 actually does with each input, and 310.9.16's additions (preset C). |
 | `references/ampere-sm86.md` | RTX 30-series: upstream 0.4.1 (newest) and 0.4.0 and their kernel packs, the proxy, the Defender finding, the Vulkan kernel bridges, upstream and forks, the one portable 0.2.4 kernel, INT8 SR. |
 | `references/camera-observation.md` | Camera matrices from a deferred-context D3D11 game: context identity, vtable hooks, shadow maps, contention (§7), conversion (§8). Read §1-§2 first. |
