@@ -400,9 +400,12 @@ not established.
   (-1 for raw UV, 1/size for pixels). With vectors ~0 it interpolated from colour alone, which fails near the borders
   and in disocclusions. **Fix:** `mvecScale = -render size` for current-minus-previous UV (x1 for pixel vectors):
   pan 2 deg 11.54 -> 1.90, fast pan 29.8 -> 4.4 (x1000 luma). The optimum is sharp at exactly the render size (half or
-  1.5x: 7-12), so a sweep finds it. Depth and camera still change nothing on this path; hudless untested since.
+  1.5x: 7-12), so a sweep finds it. Depth, the clip<->prevClip matrices and the hudless are used too and were right
+  (DECISIONS §83, `ngx-dlssg-contract.md` "What 310.9.16 reads").
 - **Why it hid for two months:** zero, negated and doubled vectors all "changed nothing" - true of vectors scaled to
-  ~0 as well. A poison arm cannot tell "ignored" from "scaled away"; a SCALE SWEEP over decades can.
+  ~0 as well. A poison arm cannot tell "ignored" from "scaled away"; a SCALE SWEEP over decades can. And the depth
+  and camera arms ran on a pure camera pan, where neither can act (no parallax): poison an input on content where
+  it matters.
 - **Found by:** a ground-truth FG harness - render 4 real frames plus the TRUE half-way frames, write them in the live
   packet's formats (camera through the mod's own converter), replay through the game's runtime + proxy, score against
   the truth - then a poison arm on every input. Every "identical" result needs one (the earlier "raw R16G16 motion is

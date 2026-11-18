@@ -75,14 +75,23 @@ Per-frame `Opt_Eval_Params` the guide says "must be filled":
 - `reset` (scene cut), `notRenderingGameFrames` (menu/video), `depthInverted`,
   `cameraMotionIncluded` (MVs contain camera motion — true for ACO's TAA vectors), `orthoProjection`
   (false), `colorBuffersHDR`.
-- `mvecScale[2]`: pixel-space vectors → `{1/w, 1/h}`; already-[-1,1] → `{1,1}`; sign must match
-  "current → previous" (the guide: *"the distance the object at that pixel would need to move to
-  reach its position in the previous frame"*). VERIFIED (D6a): raw UV vectors (current minus previous)
-  with `{-1,-1}` are bit-identical to pixel vectors with `1/size`.
+- `mvecScale[2]`: **NGX's direct DLSS-G wants the vectors in RENDER PIXELS** - raw UV (current minus previous)
+  → `{-w,-h}`, pixel vectors (previous minus current) → `{1,1}`. The header's comment ("normalize ... [-1,1]") is
+  Streamline's convention; passed to NGX it hands DLSS-G 1/size of the motion (B28; VERIFIED 2026-11-18 by a scale
+  sweep, a sharp optimum at exactly the render size). Sign: "current → previous" (the guide: *"the distance the
+  object at that pixel would need to move to reach its position in the previous frame"*). D6a's `{-1,-1}` = `1/size`
+  equivalence holds - both were wrong.
 - `jitterOffset[2]` ("clip space"): VERIFIED (D6c) that 310.1 ignores it — clip, pixel and zero jitter
   give bit-identical output. **310.9.16 too** (2026-11-08, harness replay of a world clip): jitter 0,
   `cameraFar` 1e7 and `cameraFOV` x1.10 each give bit-identical generated frames, the overrides confirmed
   in the evaluate parameters — so a picture fault on 310.9.16 is never these scalars. Re-test per runtime.
+- **What 310.9.16 reads (VERIFIED 2026-11-18, ACO harness, DECISIONS §83):** the vectors (above); depth - with a
+  sharp optimum, because it must be consistent with `clipToPrevClip` (x0.8 or x1.25 costs 20-38%, constant or
+  previous-frame depth up to 3x, `depthInverted` wrong up to 4x); `clipToPrevClip`/`prevClipToClip` (identity,
+  exchanged or transposed: up to +46% on parallax); the hudless (static HUD drags ~70% more without it). No effect at all:
+  `cameraPos/Up/Right/Fwd`, `cameraMotionIncluded`, `jitterOffset`, `cameraFar`, `cameraFOV`; the depth heuristics
+  are right at their defaults. Poison an input on content where it can act: a pure pan has no parallax, so depth and
+  camera "change nothing" there.
 - Matrices, row-major `float[4][4]`, **no jitter**: `cameraViewToClip`, `clipToCameraView`,
   `clipToLensClip` (identity without lens distortion), `clipToPrevClip`, `prevClipToClip`.
 - `cameraPos/Up/Right/Fwd`, `cameraNear/Far/FOV(radians, vertical)/AspectRatio`,
@@ -132,10 +141,10 @@ on 2,972 live evaluates) — count it, do not honour it.
 |---|---|---|---|
 | real frame (UI included) | `presentColor` at present | `pBackbuffer`; `pOutputInterpFrame` in the same format | the v2 present path's private `src_image` copy (bit-exact in SDR, `frame-association.md` §6) |
 | depth | device depth at the SR evaluate | device depth at the present-time evaluate, `depthInverted`; linearised internally as `1/depth` | the MV decode's infinite reversed `0.1/viewZ`, copied into a packet at each SR evaluate (the game reuses its depth), with an infinite projection (`live-integration.md` §1) |
-| motion vectors | UV, scale `{-w,-h}` | current → previous, `mvecScale` normalises | the decode's raw current-minus-previous UV with `mvecScale {-1,-1}` (`{-1/w,-1/h}` would normalise twice) |
+| motion vectors | UV, scale `{-w,-h}` | current → previous, `mvecScale` → render pixels | the decode's raw current-minus-previous UV with `mvecScale {-w,-h}` since S6-081 (`{-1,-1}` before = 1/1720 of the motion, B28) |
 | jitter | SR jitter | `jitterOffset` "clip space" | ignored by 310.1 |
 | hudless | `HUDLessColor` | `pHudless`, equal to the back buffer outside the UI | the MRT hudless ring; FP16 scRGB in HDR |
-| UI | none (FSR subtracts) | optional `pUI`/`pUIAlpha` for UI recomposition | not needed: the hudless alone keeps the UI from warping |
+| UI | none (FSR subtracts) | optional `pUI`/`pUIAlpha` for UI recomposition | not given; the hudless reduces HUD drag, but static HUD text still drags on fast turns (quest 26.8 at 4 deg/frame), so the mod's HUD lock rebuilds it (B30) |
 | camera | near + vertical FOV | view↔clip matrices, `clipToPrevClip`, `prevClipToClip`, pos/axes, near/far/FOV/aspect, no jitter | observed from CB1/CB3 at the TAA draw (`camera-observation.md`) |
 | frame id | `frameID` +1 | optional `DLSSG.BackbufferFrameID` | the v2 pending frame id; packets matched by queue order (`frame-association.md` §5) |
 | HDR | scRGB with `minMaxLuminance` | HDR10 PQ in A2B10G10R10 (scRGB "not suitable") | encode scRGB → HDR10 in, decode generated frames → FP16 out (`hdr.md`) |

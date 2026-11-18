@@ -77,6 +77,7 @@ description: Retrofitting NVIDIA DLSS Frame Generation (DLSS-G / DLFG) into a ga
 | INT8 super resolution "does nothing" | `ampere-sm86.md` 0.4.0 item 6 — HDR input only |
 | one long hitch when DLSS-G starts | B4 |
 | screen edges warp / blur on camera turns, smear around characters (310.9.16 on sm86) | B28 |
+| DLSS-G seems to ignore an input (vectors, depth, camera, hudless) | B28, `ngx-dlssg-contract.md` "What 310.9.16 reads" |
 | preset C shows a double image when turning | B29 |
 | HUD warps for a moment after FG is switched back on, a load or a cut | B30 |
 | FG too expensive on the GPU / "make FG lighter" / an own frame generator | B31 |
