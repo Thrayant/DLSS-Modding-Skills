@@ -474,4 +474,17 @@ not established.
       made it 1.26 -> 3.67. A game's dt jitter reads as acceleration, so it stays off.
   - Cost about 1.5x S6-076 (all under GPU load). The search was 2 ms run naively; a displacement image, one step
     and merged duplicates brought it to +0.5 ms.
+- **S6-078 (VERIFIED offline 2026-11-18, DECISIONS §77), from the residuals:**
+  - **Background hidden in BOTH real frames.** A far wall sweeping 59 px a frame behind two near poles is
+    occluded in each real frame by a different pole.
+    - The fallback copied the current frame at x, which is the occluder, so a ghost copy of it appeared.
+    - Continue the farthest nearby surface instead (anything at least 3% farther than the occluder):
+      thin poles 2.31 -> 2.15, p99 189 -> 127.
+    - Diagnose with the raw clip values (depth, motion at the band), not the picture.
+  - **Camera acceleration, GATED.** Apply only the part of this frame's acceleration that the previous frame's
+    agrees with: a1 * clamp(a0.a1 / a1.a1, 0, 1). Frame-time jitter flips its sign, a real one does not.
+    - Accelerating pan 4.68 -> 1.93.
+    - Cost: +0.08 to +0.13 at +-5% frame times, and +0.3 to +0.46 at +-15% (ungated: +2.4).
+  - **Measured no:** a sharpness-weighted blend (the blur is the kernel's, not the phase's); a sharper cubic
+    (crisper, not lower error); edge photo-consistency (gives foreground pixels to the background).
 
