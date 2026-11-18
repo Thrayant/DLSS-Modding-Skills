@@ -474,6 +474,18 @@ not established.
       made it 1.26 -> 3.67. A game's dt jitter reads as acceleration, so it stays off.
   - Cost about 1.5x S6-076 (all under GPU load). The search was 2 ms run naively; a displacement image, one step
     and merged duplicates brought it to +0.5 ms.
+- **S6-079 (VERIFIED offline 2026-11-18, DECISIONS §79): content without motion vectors** (water, smoke, fire,
+  moving shadows).
+  - **Detect** per 8x8 tile whether the game's motion explains it (current vs previous along each sample's own
+    vector). Only there, **search** the image displacement with one 64-thread workgroup per tile, seeded with the
+    game's motion, zero, and the camera's own motion at that depth (that last seed made the zeroed-vector case
+    work: 14.7 -> 5.5).
+  - **Use** the flow only where both frames see the surface and it explains the tile 40% better, weighted per pixel
+    by a 5-tap residual.
+  - **Results:** water 3.09 -> 2.45 (DLSS-G 2.36); mover silhouettes -30-50%.
+  - **One thread per tile was latency-bound** (+1.9 ms); the parallel version is ~3x cheaper.
+  - **The RTX 3090's OFA through VK_NV_optical_flow:** 4x4 grid FAST 1.09 ms at 1720x720, plus latency;
+    1x1 MEDIUM gave DEVICE_LOST. Not worth a shim-added queue on DXVK's device.
 - **S6-078 (VERIFIED offline 2026-11-18, DECISIONS §77), from the residuals:**
   - **Background hidden in BOTH real frames.** A far wall sweeping 59 px a frame behind two near poles is
     occluded in each real frame by a different pole.
