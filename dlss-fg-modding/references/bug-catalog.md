@@ -394,12 +394,15 @@ not established.
 ## B28 — Screen edges warp ("blurred, swirled") and background smears around characters on camera turns
 - **Symptom:** with FG on, fast turns leave a blurred, swirling band along the screen borders and a smear where
   background is revealed beside the character; worse the faster the turn. Native-looking otherwise.
-- **Cause (VERIFIED offline 2026-11-17, ACO DXVK, DLSS-G 310.9.16 through dlssg_for_sm86 0.4.1 on an RTX 3090):** on
-  this path DLSS-G does NOT use the game's motion vectors, depth, camera matrices or hudless at all - zero, negated,
-  doubled or full-resolution vectors, depth x0/x10, identity matrices and a black hudless all move the generated frame
-  by ~0.03 of a level. It interpolates from the two colour images alone, and that estimate fails near the borders
-  (at 4 deg/frame the outer band is worse than repeating the frame) and in disocclusions. So no input fix can help.
-  (Whether native Ada/Blackwell DLSS-G uses them is unknown; on sm86 it does not.)
+- **Cause (VERIFIED offline 2026-11-18, ACO DXVK S6-081, DECISIONS §82):** the motion vectors reached DLSS-G at
+  1/render-size of their length. NGX's direct DLSS-G reads `mvecScale` as "stored vector -> RENDER PIXELS" (its kernel
+  divides it by the render size), like DLSS SR's `InMVScale`; the mod passed the normalised scale Streamline documents
+  (-1 for raw UV, 1/size for pixels). With vectors ~0 it interpolated from colour alone, which fails near the borders
+  and in disocclusions. **Fix:** `mvecScale = -render size` for current-minus-previous UV (x1 for pixel vectors):
+  pan 2 deg 11.54 -> 1.90, fast pan 29.8 -> 4.4 (x1000 luma). The optimum is sharp at exactly the render size (half or
+  1.5x: 7-12), so a sweep finds it. Depth and camera still change nothing on this path; hudless untested since.
+- **Why it hid for two months:** zero, negated and doubled vectors all "changed nothing" - true of vectors scaled to
+  ~0 as well. A poison arm cannot tell "ignored" from "scaled away"; a SCALE SWEEP over decades can.
 - **Found by:** a ground-truth FG harness - render 4 real frames plus the TRUE half-way frames, write them in the live
   packet's formats (camera through the mod's own converter), replay through the game's runtime + proxy, score against
   the truth - then a poison arm on every input. Every "identical" result needs one (the earlier "raw R16G16 motion is
@@ -438,7 +441,7 @@ not established.
 
 ## B31 — Frame generation costs 3+ ms per generated frame (and DLSS-G ignores the motion data anyway)
 - **Symptom:** FG at 2X takes a large share of a GPU-bound frame (DLSS-G 310.9.16 preset A 3.26 ms, C ~2.1 ms per
-  generated frame at 3440x1440 on an RTX 3090), and on this stack its output does not use the game's vectors (B28).
+  generated frame at 3440x1440 on an RTX 3090). (Until S6-081 its vectors arrived scaled to ~0, B28.)
 - **Finding (VERIFIED offline 2026-11-17, ACO DXVK S6-075, ground-truth harness):** preset C measured as a plain 50/50
   blend (B29), so the frame can be built without DLSS-G. A forward-projected generator - each current pixel splatted to
   mid-time along its own vector with an atomicMax depth test, holes filled from the farthest neighbour's motion, both
