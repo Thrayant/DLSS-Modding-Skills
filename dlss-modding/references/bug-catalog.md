@@ -531,3 +531,10 @@ what to look for.
 - **Why no FSR-4-style rewrite:** FSR 4's network ships as replaceable DXIL/SPIR-V; DLSS's is compiled CUDA (cubins), and
   the DLSS SDK licence (2a-2b) forbids reverse engineering, disassembly, modification and derivative works. The levers
   are the preset and the output size. ACO DXVK DECISIONS §73-§74.
+- **Tensor precision, measured (VERIFIED 2026-11-18, RTX 3090, ACO DXVK DECISIONS §78):** run DLSS SR through NGX's
+  public CUDA API (its D3D/Vulkan kernels are invisible to Nsight Compute) and read
+  `sm__ops_path_tensor_src_*` counters.
+  - E/J/K/L/M are 100% FP16->FP16: GeForce's half-rate FP32 accumulate never applies, so a pro card at matched
+    clocks is no faster.
+  - Tensor time at peak is 29% of K's evaluate, 47% of M's and 58% of L's. Counters, not disassembly: the SDK
+    licence (§4a) forbids disassembly for any purpose.
