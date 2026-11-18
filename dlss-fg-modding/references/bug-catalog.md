@@ -483,6 +483,13 @@ not established.
       made it 1.26 -> 3.67. A game's dt jitter reads as acceleration, so it stays off.
   - Cost about 1.5x S6-076 (all under GPU load). The search was 2 ms run naively; a displacement image, one step
     and merged duplicates brought it to +0.5 ms.
+- **S6-082 (VERIFIED offline 2026-11-18, DECISIONS §84): cost.** Time each pass with timestamps inside the pass's own
+  Record and read the driver's register counts (VK_KHR_pipeline_executable_properties) before guessing. On a 3090 at
+  3440x1440 the generation pass was 70% of 1.23 ms and spread over many features; the two wins: (1) skip the per-pixel
+  surface search where the mid-time 3x3 neighbourhood is one surface, decided once per render texel in shared memory
+  (GEN -28%, scores unchanged); (2) a per-tile pass whose gate uses 16 of 64 threads wastes the launch - batch four
+  tiles per workgroup (gate 0.12 -> 0.04 ms), and a block search on a regular grid touches far fewer distinct
+  positions than candidates x samples (243 x 16 -> 3 x 20 x 20): fetch them once into shared memory. Vector ~0.9 ms.
 - **S6-080 (VERIFIED offline 2026-11-18, DECISIONS §80): HUD that moves** (a compass scrolling with the yaw,
   world-anchored markers), rebuilt halfway along its own motion from the back buffer and the hudless.
   - **What moved:** HUD pixels S6-074's one-layer lock cannot hold in place. Never a luma-change test: translucent
