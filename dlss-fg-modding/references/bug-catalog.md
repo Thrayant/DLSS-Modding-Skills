@@ -474,6 +474,21 @@ not established.
       made it 1.26 -> 3.67. A game's dt jitter reads as acceleration, so it stays off.
   - Cost about 1.5x S6-076 (all under GPU load). The search was 2 ms run naively; a displacement image, one step
     and merged duplicates brought it to +0.5 ms.
+- **S6-080 (VERIFIED offline 2026-11-18, DECISIONS §80): HUD that moves** (a compass scrolling with the yaw,
+  world-anchored markers), rebuilt halfway along its own motion from the back buffer and the hudless.
+  - **What moved:** HUD pixels S6-074's one-layer lock cannot hold in place. Never a luma-change test: translucent
+    static text over a moving scene reads as change, and repeating glyphs then match (quest text 0 -> 82).
+  - **Match on the lock's own residual**, every pixel of the tile including static HUD, residual within tolerance
+    = 0. Colours and the HUD layer (back buffer - hudless) both carry the scene under a translucent band and
+    follow the scene's motion; moved pixels alone let a tick's single column slide along its width.
+  - **Periodic HUD** (ticks 80 px apart): an L1 penalty on |d| from ZERO, not from the nearer seed (the scene's
+    motion pulls it to the alias). 8-bit rounding of a translucent band outweighed the penalty until the tolerance
+    dead zone.
+  - **Reject trivial matches:** where HUD just left, any small shift matches; require the match to fail 4 px off it.
+  - **Aperture:** a marker's straight edges match anywhere along them; let the 3x3 tiles' motions compete per pixel
+    in the generator, on the pair's one-layer fit.
+  - **Results:** dynamic compass 42 -> 2.5 / 43 -> 4.3 (DLSS-G 22 / 24), marker 160 -> 8-14; +0.11 ms after the
+    search was spread over all 64 threads (single-thread 128-fetch chains cost +0.42 ms).
 - **S6-079 (VERIFIED offline 2026-11-18, DECISIONS §79): content without motion vectors** (water, smoke, fire,
   moving shadows).
   - **Detect** per 8x8 tile whether the game's motion explains it (current vs previous along each sample's own
