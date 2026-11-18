@@ -446,6 +446,9 @@ not established.
   HUD lock (B30) - beat DLSS-G A + assist on every clip (orbit 1.85 vs 3.03, fast pan 4.27 vs 7.32, x1000 luma) at
   0.375 ms per generated frame. A GATHERED motion (the vector the current frame has at x) fails wherever something
   moved across x - a near object under parallax came out half background; forward projection is the step that matters.
+- **An older DLSS-G is no way out (VERIFIED offline 2026-11-18, DECISIONS §81):** 310.1 through the legacy 0.1.0
+  proxy scores within 0.05 of 310.9.16 on 9 ground-truth clips, raw and assisted, and ignores the vectors too
+  (x0 / x1 / x2 identical). Don't port an old runtime for quality.
 - **Weak spot (measured):** content the game moves without vectors (zeroed-vector region: 14.7 vs DLSS-G ~4) - it is
   blended; HUD that animates in place cannot move (shown from the current frame).
 - **Fix / use:** ship it beside DLSS-G as a live choice. Named **Vector** since S6-076 ("Own" in S6-075):
