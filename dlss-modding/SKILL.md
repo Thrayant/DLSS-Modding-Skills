@@ -130,7 +130,7 @@ Conventions that are routinely wrong:
 | crash or fault at NGX feature creation after Init succeeded | capability block passed as the feature block | B21 |
 | DXVK: crash at DLSS enable / DLSS greyed out | five causes / nvapi basename race | B14, B15 |
 | DXVK: black screen, zero presents, layered present method | driver deadlock, not your mod | B33 |
-| game closes when a setting changes, no crash record, no exception | the game quits itself (launcher stand-in) | B46 |
+| game "crashes" on a settings change, no crash record, no exception | its restart prompt answered yes; ask what was on screen | B46 |
 | DXVK ≥ 2.7 / 3.x under ReShade: game gone silently, log stops at the first VkImage lookup | `GetVulkanImageInfo` × ReShade's GetDevice hook | B39 |
 | HDR dark / blown out whatever DLSS and the scale do (DXVK) | OPEN: NVIDIA's Vulkan presentation of FP16 scRGB (native DXGI right); NOT Windows HDR off | B40 (status line) |
 | DXVK 3.x: black screen / GPU fault (nvlddmkm 153, device lost) right after DLSS's first frame; offline DLSS output all black | NGX in your own command buffer reads DXVK's descriptor heap | B41 |

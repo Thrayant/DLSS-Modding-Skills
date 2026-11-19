@@ -539,12 +539,11 @@ what to look for.
   - Tensor time at peak is 29% of K's evaluate, 47% of M's and 58% of L's. Counters, not disassembly: the SDK
     licence (§4a) forbids disassembly for any purpose.
 
-## B46 — The game closes when a graphics setting changes, no crash report anywhere
-- **VERIFIED 2026-11-19 (ACO, DXVK stack and vanilla D3D11):** changing Environment quality closed the game: no WER
-  event, no dump, and a first-chance exception handler saw NOTHING all session. It was not a crash. An exit recorder
-  (redirect `ntdll!NtTerminateProcess` and log status + caller stack) showed the game itself calling `UPLAY_Quit`
-  right after saving the setting; a cracked `uplay_r1_loader64.dll` implements that as TerminateProcess. Vanilla, with
-  no mod and no DXVK, did the same. Vanilla rules the MOD out, not the machine: the tester said it never happened
-  before and the save is often lost, so something outside asks the main loop to quit (OPEN; injectors next).
-- **Method:** a silent exit with no exception anywhere is an EXIT, not a crash - record who calls NtTerminateProcess
-  before theorising about the stack, then run vanilla once before touching the mod. ACO DXVK DECISIONS §86.
+## B46 — "The game crashes when I change a graphics setting" - it is the game's restart prompt
+- **VERIFIED 2026-11-19 (ACO, DXVK stack and vanilla D3D11):** Environment quality "crashed" the game: no WER event,
+  no dump, a first-chance exception handler saw nothing all session. It was the game's own "restart to apply"
+  prompt, answered yes: the game saves the setting and quits through `UPLAY_Quit`; a cracked launcher stand-in
+  cannot relaunch it, so it simply closes (and the setting is lost if the answer beats the save).
+- **Ask first:** before building an instrument for a "crash", ask what was on screen just before, step by step. This
+  one cost four builds that one question would have saved. If instrumenting anyway: no exception anywhere means an
+  exit, not a crash; record who calls `ntdll!NtTerminateProcess`. ACO DXVK DECISIONS §86.
