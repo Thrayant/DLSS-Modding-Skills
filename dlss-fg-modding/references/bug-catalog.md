@@ -490,6 +490,14 @@ not established.
   (GEN -28%, scores unchanged); (2) a per-tile pass whose gate uses 16 of 64 threads wastes the launch - batch four
   tiles per workgroup (gate 0.12 -> 0.04 ms), and a block search on a regular grid touches far fewer distinct
   positions than candidates x samples (243 x 16 -> 3 x 20 x 20): fetch them once into shared memory. Vector ~0.9 ms.
+- **S6-083 (VERIFIED offline 2026-11-19, DECISIONS §85): real frames and curved motion.** Four consecutive captured
+  game frames make a ground truth: interpolate K -> K+2 with motion and camera composed over both steps, score against
+  K+1. Give the generator the TRUE in-between camera - real camera speed is uneven over two steps and an exact
+  halfway pose then loses to linear halving by luck (17.4 vs 12.1; with the true camera 9.8). Real frames exposed what
+  synthetic clips did not: a per-tile image flow drawing 8x8 squares on an animated character, and a per-pixel flow
+  that wins on synthetic no-vector content (5.44 -> 3.45) but fires on skin. Objects: per-pixel uniform acceleration
+  from the previous frame's vectors at the previous position (+ (obj - obj_prev) / 8), last frame's motion scaled by
+  the frame-step ratio the camera gives (else uneven frame times read as acceleration): swinging character 116 -> 47.
 - **S6-080 (VERIFIED offline 2026-11-18, DECISIONS §80): HUD that moves** (a compass scrolling with the yaw,
   world-anchored markers), rebuilt halfway along its own motion from the back buffer and the hudless.
   - **What moved:** HUD pixels S6-074's one-layer lock cannot hold in place. Never a luma-change test: translucent
