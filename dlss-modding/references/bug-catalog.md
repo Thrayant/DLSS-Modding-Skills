@@ -544,6 +544,7 @@ what to look for.
   event, no dump, and a first-chance exception handler saw NOTHING all session. It was not a crash. An exit recorder
   (redirect `ntdll!NtTerminateProcess` and log status + caller stack) showed the game itself calling `UPLAY_Quit`
   right after saving the setting; a cracked `uplay_r1_loader64.dll` implements that as TerminateProcess. Vanilla, with
-  no mod and no DXVK, did the same. The setting needs a restart; the real launcher would most likely have restarted it.
+  no mod and no DXVK, did the same. Vanilla rules the MOD out, not the machine: the tester said it never happened
+  before and the save is often lost, so something outside asks the main loop to quit (OPEN; injectors next).
 - **Method:** a silent exit with no exception anywhere is an EXIT, not a crash - record who calls NtTerminateProcess
   before theorising about the stack, then run vanilla once before touching the mod. ACO DXVK DECISIONS §86.
