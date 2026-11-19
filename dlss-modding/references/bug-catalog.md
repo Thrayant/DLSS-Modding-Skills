@@ -538,3 +538,12 @@ what to look for.
     clocks is no faster.
   - Tensor time at peak is 29% of K's evaluate, 47% of M's and 58% of L's. Counters, not disassembly: the SDK
     licence (§4a) forbids disassembly for any purpose.
+
+## B46 — The game closes when a graphics setting changes, no crash report anywhere
+- **VERIFIED 2026-11-19 (ACO, DXVK stack and vanilla D3D11):** changing Environment quality closed the game: no WER
+  event, no dump, and a first-chance exception handler saw NOTHING all session. It was not a crash. An exit recorder
+  (redirect `ntdll!NtTerminateProcess` and log status + caller stack) showed the game itself calling `UPLAY_Quit`
+  right after saving the setting; a cracked `uplay_r1_loader64.dll` implements that as TerminateProcess. Vanilla, with
+  no mod and no DXVK, did the same. The setting needs a restart; the real launcher would most likely have restarted it.
+- **Method:** a silent exit with no exception anywhere is an EXIT, not a crash - record who calls NtTerminateProcess
+  before theorising about the stack, then run vanilla once before touching the mod. ACO DXVK DECISIONS §86.
