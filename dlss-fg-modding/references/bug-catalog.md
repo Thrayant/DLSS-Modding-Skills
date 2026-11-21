@@ -419,11 +419,19 @@ not established.
 - **Verify:** a live overlay toggle while turning; the interval line counts assisted frames.
 
 ## B29 — Preset C (FG Lite) shows a double image on every turn
-- **Cause (VERIFIED offline 2026-11-17, same stack as B28):** C's generated frame is the 50/50 blend of the two real
-  frames to 0.23 of a level, at every pan speed tried, with the proxy's optimized kernels on or off - a cross-fade, not
-  an interpolation. Its -35% GPU time is real; its frames are not motion-compensated.
-- **Fix:** B28's assist rebuilds C's frames along the game's motion too: C + assist beats A alone (orbit 4.9 vs 8.4,
-  fast pan 9.6 vs 21.5 x1000 luma error) at ~2/3 of A's GPU time. Without the assist, prefer A.
+- **Cause (VERIFIED offline 2026-11-17, same stack as B28):** the vectors arrived at 1/1720 of their length (B28's
+  scale bug), and C then blended along that near-zero motion: its generated frame was the 50/50 blend of the two
+  real frames to 0.23 of a level, at every pan speed tried, with the proxy's optimized kernels on or off.
+- **Fix (VERIFIED offline 2026-11-21, ACO DXVK S6-096, DECISIONS §96):** the B28 scale fix (`mvecScale = -render
+  size`) fixes C too. C skips the DL2 network for `Kernel_BlendCandidatesFGLite`, and its candidates follow the
+  motion once the motion is right. On 9 ground-truth clips (x1000 luma, HUD lock on), C matches A within 2% on 8
+  (pan 4 4.37 vs 4.40, orbit 4 3.90 vs 3.91, thin poles 3.04 vs 3.07) and is 4% worse on water + smoke. It is
+  weaker only right beside a moving character (4-16 px band 13.1 vs 7.4) and on moving objects in water + smoke.
+  It costs 2.09 vs 3.25 ms per generated frame on an RTX 3090 at 3440x1440. The motion assist now HURTS C, as it
+  does A (thin poles 3.04 -> 5.18). Ship C without the assist; the tester saw no difference from A.
+- **Why online benchmarks show the presets at almost the same fps:** on the 3090 the network C skips is ~1.2 ms of
+  every generated frame through the sm86 port. HYPOTHESIS: on the RTX 40/50 cards most benchmarks use, it is a
+  much smaller share of the frame.
 
 ## B30 — The HUD warps for a moment after frame generation is switched back on (or after any reset)
 - **Symptom:** HUD text (quest text, prompts) is dragged along with the scene on a camera turn right after FG is
@@ -446,7 +454,7 @@ not established.
 - **Symptom:** FG at 2X takes a large share of a GPU-bound frame (DLSS-G 310.9.16 preset A 3.26 ms, C ~2.1 ms per
   generated frame at 3440x1440 on an RTX 3090). (Until S6-081 its vectors arrived scaled to ~0, B28.)
 - **Finding (VERIFIED offline 2026-11-17, ACO DXVK S6-075, ground-truth harness):** preset C measured as a plain 50/50
-  blend (B29), so the frame can be built without DLSS-G. A forward-projected generator - each current pixel splatted to
+  blend (B29; true only while the vectors were mis-scaled), so the frame can be built without DLSS-G. A forward-projected generator - each current pixel splatted to
   mid-time along its own vector with an atomicMax depth test, holes filled from the farthest neighbour's motion, both
   hudless frames fetched along that motion, each frame's depth deciding which one sees the surface, Catmull-Rom fetches,
   HUD lock (B30) - beat DLSS-G A + assist on every clip (orbit 1.85 vs 3.03, fast pan 4.27 vs 7.32, x1000 luma) at

@@ -4,6 +4,7 @@ What this skill once said, and the run that replaced it. The other files state o
 
 | belief | replaced by |
 |---|---|
+| preset C (FG Lite) is a 50/50 cross-fade, usable only with the motion assist (B29, 2026-11-17) | 2026-11-21 (ACO DXVK S6-096, DECISIONS §96): measured while the vectors were 1/1720 of their length; at the right scale C matches A within 2% on 8 of 9 clips for ~2/3 of A's GPU time, and the assist hurts it |
 | DLSS-G on sm86 does not use the game's motion vectors, depth, camera or hudless; it interpolates from colour alone (B28, 2026-11-17) | 2026-11-18 (S6-081, DECISIONS §82): the vectors were passed at the normalised scale, 1/1720 of their length; at `mvecScale = -render size` DLSS-G uses them (pan 11.54 -> 1.90). Depth, the clip<->prevClip matrices and the hudless are used too (DECISIONS §83: the depth/camera arms had run on a pure pan) |
 | DLSS-G on Ampere + Vulkan is blocked until the sm86 proxy ships Vulkan support; the snippet faults "before any kernel", in code the caller cannot influence | S6-005 (2026-09-10): the snippet's first `vkCreateCuModuleNVX` fails (PTX for sm_120/sm_89 only); the Vulkan kernel bridge substitutes the SM86 cubins and the create succeeds in three formats (B1) |
 | a newer DLSS-G runtime would give multi-frame on Ampere | harness T2: 310.1 refuses `multiFrameCount > 1`; stock 310.9.1 initialises nothing on Ampere; the graph executor delivers 3X/4X (B5) |
