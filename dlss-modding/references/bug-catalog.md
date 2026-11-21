@@ -557,7 +557,8 @@ what to look for.
 - **Rule:** never write into the game executable's image (IAT, code, .rdata) in a protected game; hook below it,
   in the system DLL. Keep every new hook behind an ini key read at start, so "flip the key, launch once" is the
   whole diagnosis.
-- **How (it launches: VERIFIED 2026-11-21, S6-100; the fps gain is still to be measured, ACO DXVK DECISIONS §100-§101):**
+- **How (VERIFIED 2026-11-21, S6-101/102: it launches, input works, and the wait gave +3.1% fps where the CPU limits,
+  96.2 vs 93.4, GPU idle 8.5 -> 5.6%; ACO DXVK DECISIONS §100-§102):**
   hot-patch the win32u system-call stub
   (`NtUserPeekMessage`: 24 bytes + an 8-byte NOP that nothing executes). Check every byte first. Put an exact copy
   of the stub (it has no address-dependent bytes) and an absolute jump to the hook in a page within 2 GB. Write a
