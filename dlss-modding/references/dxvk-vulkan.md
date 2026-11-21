@@ -149,6 +149,16 @@ stylers; dgVoodoo2; app-controlled FSE (refused). DXVK's own changelog flip-flop
 disabled, 2.5.3 opt-in): it is a genuine trade. The layered path's cost: its present blocks DXVK's
 submit thread (2.5.3 has no presenter thread), ~82% GPU at a CPU-bound ceiling.
 
+**Moving that present to a thread of your own does not help (VERIFIED 2026-11-21, ACO S6-092, RTX 3090,
+layered + "Allow promoting DXVK to DXGI").** The layered `vkQueuePresentKHR` holds every other submission on
+the DEVICE while it runs (~5.5 ms at a 13.4 ms frame; it waits for the frame's GPU work). Presented from the
+add-on's own thread on a dedicated queue, DXVK's `vkQueueSubmit2` calls went 0.78 -> 6.23 ms a frame, DXVK's
+next acquire (moved to the render thread) blocked 3.65 ms, fps unchanged (74.8 vs 74.6). What it does cost
+the GPU: ~6% of the frame with none of DXVK's work queued (0.8 ms, right after the present lets go) - measured
+with an observer on the shim's `vkQueueSubmit2` / `vkWaitSemaphores` that rebuilds DXVK's gpuload
+(`dxvk_queue.cpp` finishCmdLists: finish queue empty). The only routes off it keep a DXGI flip-model swapchain
+(§11, or a DXVK with a DXGI presenter); native Vulkan WSI loses VRR and HDR (§9).
+
 ## §9 The trade is four-way (fps × alt-tab × HDR × VRR), measured
 | present method | allowFse | fps | alt-tab | HDR | VRR |
 |---|---|---|---|---|---|
