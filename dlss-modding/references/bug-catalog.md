@@ -557,12 +557,18 @@ what to look for.
 - **Rule:** never write into the game executable's image (IAT, code, .rdata) in a protected game; hook below it,
   in the system DLL. Keep every new hook behind an ini key read at start, so "flip the key, launch once" is the
   whole diagnosis.
-- **How (HYPOTHESIS until the run, ACO DXVK DECISIONS §100):** hot-patch the win32u system-call stub
+- **How (it launches: VERIFIED 2026-11-21, S6-100; the fps gain is still to be measured, ACO DXVK DECISIONS §100-§101):**
+  hot-patch the win32u system-call stub
   (`NtUserPeekMessage`: 24 bytes + an 8-byte NOP that nothing executes). Check every byte first. Put an exact copy
   of the stub (it has no address-dependent bytes) and an absolute jump to the hook in a page within 2 GB. Write a
   `jmp rel32` into the padding, then make ONE aligned 2-byte store of `jmp short` at the stub's start. No thread
   can run a half-written instruction, so nothing needs to be frozen. Pin the add-on module, because the jump
   outlives any unload.
+- **Arity trap (VERIFIED 2026-11-21, S6-100):** forward every argument slot raw. `NtUserPeekMessage` takes SIX on
+  Windows 11 26100: user32 stores `[rsp+20h]` and `[rsp+28h]`, the sixth a spin-state value of 0, 1 or 3. A hook
+  declared with PeekMessage's five passed garbage as the sixth. The game rendered but took no keyboard or mouse
+  input, while posted and sent messages still came, which is all an offline test sees. Read the real caller's
+  stores, not the documented signature, and test forwarding bit for bit with a recorder in place of the original.
 - **Test-fixture trap:** a background test thread's empty `PeekMessage` never reaches the kernel. user32's
   PeekMessageW answers it in user mode (137 M calls/s), while the game's foreground window thread entered
   `NtUserPeekMessage` on 30 of 30 sampled stacks. A fixture has to call the stub itself, or it tests nothing.
