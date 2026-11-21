@@ -547,3 +547,23 @@ what to look for.
 - **Ask first:** before building an instrument for a "crash", ask what was on screen just before, step by step. This
   one cost four builds that one question would have saved. If instrumenting anyway: no exception anywhere means an
   exit, not a crash; record who calls `ntdll!NtTerminateProcess`. ACO DXVK DECISIONS §86.
+
+## B47 — The game no longer launches after the mod hooks one of its imports (the exe is tamper-checked)
+- **VERIFIED 2026-11-21 (ACO, DXVK stack, build S6-099):** the add-on pointed ACOrigins.exe's IAT entry for
+  `user32!PeekMessageA` at its own function (from the first device callback). The game "crashed immediately" at
+  launch: no WER event, no dump. The same build with that one patch switched off by an ini key launched. The exe
+  carries anti-tamper markers (exports named `ANTICHEAT_VIRTUALIZE_CODEMARKER`), and nothing of the mod had ever
+  written into the exe's own image before. Inline hooks in system DLLs (ReShade's on user32) were always fine.
+- **Rule:** never write into the game executable's image (IAT, code, .rdata) in a protected game; hook below it,
+  in the system DLL. Keep every new hook behind an ini key read at start, so "flip the key, launch once" is the
+  whole diagnosis.
+- **How (HYPOTHESIS until the run, ACO DXVK DECISIONS §100):** hot-patch the win32u system-call stub
+  (`NtUserPeekMessage`: 24 bytes + an 8-byte NOP that nothing executes). Check every byte first. Put an exact copy
+  of the stub (it has no address-dependent bytes) and an absolute jump to the hook in a page within 2 GB. Write a
+  `jmp rel32` into the padding, then make ONE aligned 2-byte store of `jmp short` at the stub's start. No thread
+  can run a half-written instruction, so nothing needs to be frozen. Pin the add-on module, because the jump
+  outlives any unload.
+- **Test-fixture trap:** a background test thread's empty `PeekMessage` never reaches the kernel. user32's
+  PeekMessageW answers it in user mode (137 M calls/s), while the game's foreground window thread entered
+  `NtUserPeekMessage` on 30 of 30 sampled stacks. A fixture has to call the stub itself, or it tests nothing.
+

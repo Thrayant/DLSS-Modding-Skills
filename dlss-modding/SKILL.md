@@ -131,6 +131,7 @@ Conventions that are routinely wrong:
 | DXVK: crash at DLSS enable / DLSS greyed out | five causes / nvapi basename race | B14, B15 |
 | DXVK: black screen, zero presents, layered present method | driver deadlock, not your mod | B33 |
 | game "crashes" on a settings change, no crash record, no exception | its restart prompt answered yes; ask what was on screen | B46 |
+| the game stops launching after the mod hooks one of the game's own imports (IAT) | the exe is tamper-checked; hook the system DLL's stub instead | B47 |
 | DXVK ≥ 2.7 / 3.x under ReShade: game gone silently, log stops at the first VkImage lookup | `GetVulkanImageInfo` × ReShade's GetDevice hook | B39 |
 | HDR dark / blown out whatever DLSS and the scale do (DXVK) | OPEN: NVIDIA's Vulkan presentation of FP16 scRGB (native DXGI right); NOT Windows HDR off | B40 (status line) |
 | DXVK 3.x: black screen / GPU fault (nvlddmkm 153, device lost) right after DLSS's first frame; offline DLSS output all black | NGX in your own command buffer reads DXVK's descriptor heap | B41 |
