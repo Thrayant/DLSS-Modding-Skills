@@ -251,6 +251,18 @@ game's Present was held 5.7-7.9 ms and its own frame went from ~14.9 to 17.4-20.
 worked example PARKED this line on 2026-11-08 (branch `experimental/zennv-native-fg`) and went back to
 its shipped 310.1 build on DXVK 2.5.3.
 
+**ZenNV ZN-017 (2026-11-21) lifts it without an ABI change** (ZenNV `docs/ZENNV-017-FG-DEPTH.md`):
+`dxvk.zenNvFgGroupsInFlight = 2` (default; 1 = WinNV) lets the app acquire while the previous group is
+still paced, bounded by the 3 slots and each slot's consumed value; `dxvk.zenNvFgPaceSpinUs` spins the last
+N us before each output deadline, because the waitable timer woke ~250 us late per output and each output
+anchors on the actual call, so the lateness added up (~4% throughput). VERIFIED on ZenNV's hidden-desktop
+bench only (9 ms CPU / 12.5 ms GPU): FG off 12.52 ms, depth 1 14.55, depth 2 13.05, depth 2 + spin 600
+12.50 with exact spacing; latency = FG off + 2-3 ms. A mod using this presenter should set the spin (600,
+~0.7 ms of one core per real frame on ZenNV's worker) and keep its own pacer off. Nothing changes in the
+provider: the same `RecordFrame` serves both depths. The worked example's first game run of it is S6-094
+(OPEN, its DECISIONS §94); it also keeps the game's AMD identity there (`hideNvidiaGpu = True` + an AGS
+stand-in for HDR), so the A/B against layered changes only the presenter and the DXVK version.
+
 **The port, as mapped before it was built:**
 
 | the v2 present path today | under WinNV's ABI |
