@@ -1,4 +1,4 @@
-# DLSS SR bug catalogue — B1-B43
+# DLSS SR bug catalogue — B1-B51
 
 Every entry was hit and root-caused on a shipped integration (ACO unless stated). Numbers are never
 reused. Format: **Symptom · Cause · Found by · Fix · Verify.** The physics (resource reuse,
@@ -9,7 +9,9 @@ other costumes. If nothing matches, start a hypothesis ledger (methodology §7).
 B1-B10 image · B11-B12 performance · B13 HDR on DXVK · B14-B18 DXVK and environment · B19-B24
 delivery and pairing · B25, B38 crashes · B26-B32 silent ports · B33 driver deadlock · B34 reset ·
 B35-B37 transparents and the edge smear · B39 DXVK ≥ 2.7 × ReShade crash · B40 HDR on an SDR desktop · B41 DXVK 3.x descriptor heap × NGX ·
-B42 a screen-fixed vignette in the input · B43 an unjittered transparency pass
+B42 a screen-fixed vignette in the input · B43 an unjittered transparency pass · B44 PQ as LDR ·
+B45 "make DLSS lighter" · B46 the restart prompt · B47 tamper-checked exe · B48-B51 a game with no
+TAA (FH2, D3D12): viewport jitter's undrawn edge, the replay position, MVLowRes, ReShade's static samplers
 
 ---
 
@@ -573,4 +575,60 @@ what to look for.
 - **Test-fixture trap:** a background test thread's empty `PeekMessage` never reaches the kernel. user32's
   PeekMessageW answers it in user mode (137 M calls/s), while the game's foreground window thread entered
   `NtUserPeekMessage` on 30 of 30 sampled stacks. A fixture has to call the stub itself, or it tests nothing.
+
+## B48 — Viewport jitter leaves the far row / column undrawn: a flickering band at the bottom edge
+- **Symptom (FH2 FD-001/002, 2026-11-27):** a flickering, "vignette / DoF"-looking band along the bottom of
+  the screen at speed; gone with jitter off; not the preset, sharpening or LOD bias (the player's own A/Bs).
+- **Cause (VERIFIED, his F8 captures + WARP):** GPUs clip to the viewport's extent rounded DOWN. A scene
+  viewport displaced by -0.13 px ends at 1439.87, so row 1439 is never drawn although its pixel centre
+  (1439.5) is inside; it keeps the main pass's clear (black, far depth) and its replayed motion vector came
+  out 170 px off the row above. Negative x jitter does the same to the right column. Half of all frames per
+  axis. DLSS's output row dropped from luminance 0.23 to 0.05-0.13 on those frames, and the game's motion
+  blur (after DLSS) clamps its taps to that edge and smeared the dark row up the bottom of the screen.
+  Positive displacements are safe: the top/left edge rounds down to 0 and is always drawn.
+- **Fix:** before the evaluate, copy the neighbouring row / column over the undrawn one in colour, motion
+  vectors and depth (depth-stencil resources can only be copied whole: copy depth into an R32_FLOAT texture
+  and give DLSS that). A subresource cannot be the source and the destination of one copy: go through a
+  1-row / 1-column scratch. Shifting the jitter range to [0, 1) instead would lose the top/left edge on
+  fullscreen draws (their edge sits exactly on the viewport) and offset the picture by half a pixel.
+- **Verify:** harness capture: the filled row equals its neighbour bit for bit in all three inputs; with the
+  fill off the row is stale. In-game result of the fix: HYPOTHESIS until FH2 FD-003's run.
+
+## B49 — Motion vectors replayed from the pixel centre while the scene was jittered
+- **Symptom:** shimmer where the view expands fast (the road under a car at speed, objects passing close),
+  with jitter on only. Invisible on a pan.
+- **Cause (VERIFIED offline 2026-11-27, FH2):** a full-screen pass that reconstructs motion from depth
+  (here a full-resolution replay of the game's motion-blur reprojection) took the current position as the
+  pixel centre `p + 0.5`, but with viewport jitter the pixel holds the scene at `p + 0.5 - j`, and that is
+  where its depth came from. Error = `(dF/dp - I) * j`, where F maps a current position to its previous one
+  at fixed depth: zero on a pan, ~0.4 * j on FH2's road at 30 fps (the view expands ~1.7x per frame there),
+  a different ~0.2 px every jitter phase. K is ~4x more sensitive to MV error than F (B36).
+- **Fix:** draw the reconstruction pass through a viewport displaced by the same jitter: the interpolated
+  UV becomes the sample's unjittered position, and `Load` still lands on p (|j| < 0.5). Report MVs as
+  unjittered (MVJittered off): the error is position-dependent, so the flag cannot absorb it.
+- **Verify:** a harness scene whose motion depends on position (zoom + pan): mean residual 0.000 px vs the
+  unjittered model, exactly `(zoom - 1) * j` vs the pixel-centre model (a negative control that must fail).
+  A pure pan passes both, which is how FD-001 shipped it (methodology §34). In-game effect: HYPOTHESIS.
+
+## B50 — Thin geometry ghosts (an aerial, pine needles): MVLowRes not set
+- **Symptom (FH2 FD-002 capture):** a car's aerial faint in DLSS's output with a faded copy one frame's
+  background motion away; shimmer at tree edges at speed. Its motion vectors were right (the aerial carried
+  the car's zero motion).
+- **Cause:** the feature was created without `NVSDK_NGX_DLSS_Feature_Flags_MVLowRes`. Then NGX takes the
+  vectors as display-resolution ones the engine already dilated and does not dilate them (guide §3.6.2);
+  render-resolution vectors are undilated, so a thin object's edges carry the background's motion (guide
+  §3.6.4: "DLSS will incorrectly associate the previously drawn image of that object with the motion vector
+  of the background"). At DLAA render == display, which is why the flag looked irrelevant. The ACO mod sets
+  it; the FH2 mod, written fresh, did not.
+- **Fix:** set MVLowRes whenever your vectors are at the render resolution, DLAA included. Status: cause
+  from the guide and a code comparison; in-game effect HYPOTHESIS until FD-003's run.
+
+## B51 — D3D12 ReShade add-on: biasing samplers in `create_sampler` rebuilds root signatures
+- **Symptom (VERIFIED offline 2026-11-27, FH2 harness, D3D12 debug layer):** PSO creation / draws fail
+  with "CBV b1 not bound" right after adding a mip LOD bias; in game every pass would lose its bindings.
+- **Cause:** ReShade raises `create_sampler` for root-signature static samplers too; when an add-on
+  modifies one, ReShade rebuilds the root signature from the static samplers alone and every other
+  parameter (CBVs, tables, constants) is gone.
+- **Fix:** bias in `init_sampler`, rewriting the descriptor natively (`CreateSampler` at the same handle);
+  static samplers never reach it. Shared samplers code from the D3D11 mods does not carry over as is.
 

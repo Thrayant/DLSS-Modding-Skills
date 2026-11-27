@@ -10,7 +10,8 @@ to read beside this file:
 
 ## Contents
 1. Recon · 2. Replacing the TAA draw · 3. Inputs · 4. Upscaling · 5. Performance · 6. HDR ·
-7. Ship · 8. FSR 3.1 through Luma · 9. Host notes (Luma, native ReShade)
+7. Ship · 8. FSR 3.1 through Luma · 9. Host notes (Luma, native ReShade) · 10. A game without TAA
+(D3D12, FH2)
 
 ## §1 Recon
 
@@ -227,3 +228,39 @@ your design needs at load; ReShade dispatches `create_device` callbacks in regis
 ORs their results. An add-on can be loaded and unloaded several times per launch (keep session
 truncation decisions out of static flags). `CHECK_GRAPHICS_API_COMPATIBILITY`-style filters must
 enforce, not just log (B25).
+
+## §10 A game without TAA (VERIFIED in game 2026-11-27, Forza Horizon 2 under Azimuth, D3D12)
+
+`C:\Claude\FH2 DLSS` (`docs/ARCHITECTURE.md` §3). FH2 (the Xbox One build, translated to D3D12 by
+Azimuth) has no TAA: no jitter, no full-resolution motion vectors, no history pass to replace. Its
+FD-001 ran "much better than the other DLAA mod" (which evaluated at the resolve). What made it work:
+
+- **An insertion point after the game's own velocity pass.** FH2 computes per-pixel motion for its
+  motion blur (half resolution, from depth, a per-object-class reprojection matrix indexed by the stencil
+  plane). Evaluate *after* it on the resolved linear scene; a DLAA at the resolve (the earlier community
+  mods) can only feed the previous frame's vectors. Identify passes by the pixel shader's DXBC digest
+  (bytes 4..19), from `init_pipeline`.
+- **Motion vectors: replay the velocity pass at full resolution.** A variant PSO of the game's velocity
+  pipeline (same root signature, so it runs under the game's own bindings) with our pixel shader: the
+  game's reprojection read off its disassembly, one exact pixel instead of its 2x2 gather, no length clamp,
+  UV prev − cur, drawn into our R16G16_FLOAT target **through the jittered viewport** (B49).
+  `InMVScale` = render size; **MVLowRes set** (B50).
+- **Jitter: offset the viewport** (`TopLeft += j`) of every draw whose depth target is the scene's
+  depth-stencil at scene size (shadow maps, probes and mirror cameras have other targets or sizes), from
+  `bind_viewports` and `bind_render_targets_and_depth_stencil`; Halton(2,3), 16 phases; report +j (the
+  image moves by +j, the same direction system as the vectors). Fill the far row / column a negative
+  offset leaves undrawn (B48). Start jittering only after DLSS ran the previous frame.
+- **NGX D3D12 on the game's command list:** it records in order, so the resolved colour and depth can be
+  handed over in place (no B1/B19 snapshot); deliver by copying the output back into the scene colour.
+  NGX clobbers the list's state: restore descriptor heaps (look the tables' heaps up from their GPU
+  handles), graphics descriptor tables (a heap change undefines them), the compute root signature and
+  parameters, PSO, render targets, viewports and scissors; then a draw under the game's state in the
+  harness proves the restore (D3D12 debug layer).
+- **Depth order from the scene depth-stencil's clear value** (0 = reversed Z). **Exposure:**
+  AutoExposure on the linear pre-exposure scene. **Pause / menus:** when the velocity pass stops, evaluate
+  at the resolve with zero vectors (history kept). **LOD bias** in `init_sampler` (B51).
+- **Instruments that settled its artifacts:** an F8 capture in the player's run (three consecutive frames
+  of colour, depth, vectors, stencil and DLSS's output read back four frames later, with jitter and flags
+  in a JSON) analysed offline (methodology §35), and an offline harness on WARP that runs the game's own
+  dumped pixel shaders under the add-on, with an analytic scene whose motion depends on position
+  (methodology §34).

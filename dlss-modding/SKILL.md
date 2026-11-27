@@ -1,6 +1,6 @@
 ---
 name: dlss-modding
-description: Retrofitting NVIDIA DLSS Super Resolution (DLAA and upscaling) into DX11 games that never shipped it, by replacing the game's TAA from a ReShade add-on, a Luma Framework game module, or DXVK with NGX's Vulkan backend; also FSR 3.1 upscaling through Luma. Use when adding DLSS or FSR to a game, porting an integration to another game, or debugging DLSS ghosting, smear, wobble, flicker, blur, black screens, blocky transparents, CPU cost / fps loss, mod crashes, or DLSS with HDR, DXVK, exclusive fullscreen or G-Sync. Distilled from Assassin's Creed Origins, Odyssey and Ghost Recon Wildlands.
+description: Retrofitting NVIDIA DLSS Super Resolution (DLAA and upscaling) into DX11 or D3D12 games that never shipped it, by replacing the game's TAA (or, with no TAA, adding jitter and motion vectors) from a ReShade add-on, a Luma Framework game module, or DXVK with NGX's Vulkan backend; also FSR 3.1 through Luma. Use when adding DLSS or FSR to a game, porting an integration, or debugging DLSS ghosting, smear, wobble, flicker, edge bands, blur, black screens, blocky transparents, fps loss, mod crashes, or DLSS with HDR, DXVK, exclusive fullscreen or G-Sync. Distilled from Assassin's Creed Origins, Odyssey, Ghost Recon Wildlands and Forza Horizon 2.
 ---
 
 # DLSS Super Resolution modding
@@ -21,6 +21,7 @@ recon and lifetime discipline; the failures are silent pictures, not errors.
 | `C:\Claude\AC Origins DLSS (DXVK)` | DXVK ZenNV (3.1.1; 2.5.3 until 2026-11-08), NGX Vulkan + async-submit bridge, DLSS-G | `reference/luma-aco-branch.bundle` = the original Luma branch (`git clone -b aco-dlss-fsr-fg`) |
 | `C:\Claude\Wildlands DLSS` | native D3D11 port to Ghost Recon Wildlands | `tools/extract-shaders.py`; the port that taught methodology §21 |
 | `C:\Claude\AC Odyssey DLSS` | port of the Origins native mod | — |
+| `C:\Claude\FH2 DLSS` | D3D12 (FH2 under Azimuth), ReShade add-on + fork, NGX D3D12; **a game with no TAA** | `docs/ARCHITECTURE.md` §3; integration §10; the WARP harness and the F8 capture |
 
 ## Standing warnings
 
@@ -33,7 +34,7 @@ recon and lifetime discipline; the failures are silent pictures, not errors.
    (90-95 fps). It was mistaken for a structural NGX tax for two months (B11).
 3. **Snapshot every input into your own textures at the draw position; never hand NGX a live game
    texture.** Engines recycle resources, and NGX D3D11 reads its inputs out of order with the
-   command stream (B1, B19).
+   command stream (B1, B19). (NGX D3D12 recorded on the game's own list reads in order: integration §10.)
 4. **Read the replaced pass's whole disassembly before writing code, and on a port re-derive every
    constant.** Six of the seven facts a port inherits fail in silence (methodology §21).
 5. **Verify the experiment ran before theorising:** the build stamp in the log names the binary,
@@ -43,8 +44,10 @@ recon and lifetime discipline; the failures are silent pictures, not errors.
 
 - **Continuing an integration:** read the project's `CLAUDE.md` and `docs/ROADMAP.md`, then the
   log's build-stamp line. The ROADMAP's dead hypotheses are not to be retried without new evidence.
-- **New game:** recon before code. (1) DX11? (Luma and these hosts are DX11-only.) (2) Does it have
-  TAA? No TAA = no jitter, no motion vectors, no insertion point. (3) Does it render below display
+- **New game:** recon before code. (1) DX11 or D3D12? (Luma and the ACO/Wildlands hosts are
+  DX11-only; D3D12 = a ReShade add-on with NGX D3D12, FH2.) (2) Does it have TAA? Without one, look for
+  a per-pixel velocity pass (motion blur): viewport jitter + a full-res replay of that pass + an evaluate
+  after it (integration §10). (3) Does it render below display
   resolution with a late stretch (ACO), or upscale in its TAA? (4) Are its shaders plain DXBC in a
   container DLL or loose files? Then Phase 0 is offline (`tools-reference.md`, first section).
   (5) Closest existing module: Dishonored 2 (minimal deferred-context TAA swap), FFXV (MV-decode
@@ -60,9 +63,9 @@ recon and lifetime discipline; the failures are silent pictures, not errors.
 | input | requirement | wrong ⇒ |
 |---|---|---|
 | colour | pre-TAA, jittered, this frame; a private snapshot | post-TAA: double filtering, smear |
-| motion vectors | whole-frame, previous − current in pixels via `mvs_x/y_scale` | ghosting; inverted = backwards smear; movers fine but world smears = **B28** (movers-only velocity buffer) |
+| motion vectors | whole-frame, previous − current in pixels via `mvs_x/y_scale`; render-res vectors need **MVLowRes** (DLSS dilates them) | ghosting; inverted = backwards smear; movers fine but world smears = **B28** (movers-only velocity buffer); thin objects ghost = no MVLowRes (**B50**); computed from depth at the pixel centre under jitter = **B49** |
 | depth | the TAA's own depth; `inverted_depth` matches its order; typed | patchy dragging at silhouettes; typeless = B29 |
-| jitter | this frame's offset in render pixels, **same direction system as the MVs** (guide §3.7.3) | wobble; in motion only = sign (**B32**); no artifact, just soft = never arrived (**B31**) |
+| jitter | this frame's offset in render pixels, **same direction system as the MVs** (guide §3.7.3) | wobble; in motion only = sign (**B32**); no artifact, just soft = never arrived (**B31**); added by viewport offset: the far row/column goes undrawn (**B48**) |
 | exposure | 1×1 R32F, 1.0 for post-tonemap input | brightness flicker |
 | bias mask | optional; consumed by CNN presets (F) only | see methodology §16 |
 | reset | `InReset` on cuts and loading screens | ghost on the first frames after a cut (**B34**) |
@@ -121,6 +124,10 @@ Conventions that are routinely wrong:
 | vignette, sky moiré | preset artifact class | B7 |
 | border band smears on pans (K/J) | a screen-fixed effect in the input first (B42), then the preset | B42, B36 |
 | K/J smear on ground while panning, sky clean, bands on both sides | screen-fixed effect (vignette) in DLSS's input | B42 |
+| flickering band at the bottom (or right) edge in motion, gone with jitter off; viewport jitter | the far row/column is undrawn on negative offsets; motion blur smears it | B48 |
+| shimmer where the view expands fast (road under the car), jitter on only; MVs reconstructed from depth | the reconstruction used the pixel centre, not the jittered sample | B49 |
+| aerial / needles ghost: a faded copy one frame's motion away, their MVs correct | MVLowRes missing: DLSS did not dilate | B50 |
+| D3D12 add-on: "CBV not bound" / every pass loses bindings after adding a LOD bias | ReShade rebuilt root signatures from static samplers | B51 |
 | perfect counters, unchanged picture | `CopyResource` format mismatch, or copying into a bound RT | B26, B27 |
 | picture frozen on frame one, HUD live | deferred-context latch on an immediate-context pass | B30 |
 | ghost for a frame after loading screens | `InReset` never set | B34 |
@@ -145,9 +152,9 @@ Conventions that are routinely wrong:
 
 | file | read it when |
 |---|---|
-| `references/integration.md` | doing the integration: recon, TAA replacement, inputs, upscaling takeover, performance, HDR, ship; FSR 3.1 through Luma (§8) |
-| `references/bug-catalog.md` | any symptom: B1-B41, symptom → cause → fix → verify |
-| `references/methodology.md` | designing a run, reading logs, porting (§21), crashes you cannot reproduce (§20), instruments that lie (§17, §22, §27-§28) |
+| `references/integration.md` | doing the integration: recon, TAA replacement, inputs, upscaling takeover, performance, HDR, ship; FSR 3.1 through Luma (§8); a game without TAA on D3D12 (§10) |
+| `references/bug-catalog.md` | any symptom: B1-B51, symptom → cause → fix → verify |
+| `references/methodology.md` | designing a run, reading logs, porting (§21), crashes you cannot reproduce (§20), instruments that lie (§17, §22, §27-§28), harness scenes (§34), in-game input capture (§35) |
 | `references/dxvk-vulkan.md` | the game runs on DXVK: load chain, vulkan-1 shim, NGX Vulkan backend, async submit, FSE/VRR/HDR trade, DXVK 3.1 changes, ZenNV's native presenter (§12) |
 | `references/tools-reference.md` | concrete commands: shader extraction, disassembly, DLL forensics, builds, crash/hang capture, the DLSS SDK docs |
 | `references/superseded.md` | before re-proposing an idea: what was believed, and the evidence that killed it |

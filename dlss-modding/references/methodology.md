@@ -1,7 +1,7 @@
 # Methodology — how to run this work
 
 The doctrine behind every integration in this family, each rule with the incident that taught it.
-Section numbers are stable anchors (other skills cite them). §31-§33 are the newest.
+Section numbers are stable anchors (other skills cite them). §34-§35 are the newest.
 
 ## Contents
 §1 economics · §2 ground truth · §3 verify the experiment · §4 decision tables · §5 falsify ·
@@ -11,7 +11,8 @@ configuration · §16 optional inputs and controls · §17 readback probes · §
 §19 session markers · §20 crash reports as a set · §21 porting · §22 numbers beside verdicts ·
 §23 dwell time · §24 self-dumping and lying instruments · §25 constants · §26 edit the output ·
 §27 overlap is not mechanism · §28 instruments fixed by construction · §29 ports as perf fixes ·
-§30 patch scripts · §31 frame budgets · §32 snapshot the machine · §33 check the precondition
+§30 patch scripts · §31 frame budgets · §32 snapshot the machine · §33 check the precondition ·
+§34 a harness must exercise the error's derivative · §35 capture the inputs in the player's run
 
 ## §1 The economics
 You cannot attach a debugger; a tester plays for a minute and reports. Test runs are the scarce
@@ -271,3 +272,24 @@ L3 A/B'd the device's maximum frame latency 1 vs 3 and saw no change; the swapch
 flip-model one that nobody waited on, so the device value was never applied. Before a run whose
 answer depends on a mechanism firing, confirm the mechanism can fire in that configuration (read the
 API rules, log the effective value).
+
+## §34 An analytic harness must exercise the error's derivative (2026-11-27, FH2)
+FH2's harness checked the replayed motion vectors against a scene that only panned, so every position
+had the same vector, and a replay computed at the wrong position (B49: off by the jitter) passed
+exactly. A zoom in the scene's reprojection made position matter: the right model then fits to 0.000 px
+and the wrong one is off by exactly `(zoom - 1) * j`. For each input, ask which mistake would leave this
+scene's expected value unchanged, and add the motion (zoom, rotation, depth parallax) that changes it.
+Run the known-wrong variant as a negative control every time: a check that cannot fail is not a check.
+The same harness caught B51 and B48's undrawn edge, so mirror the game's draw *geometry* too (viewport
+offsets, edges), not only its shaders.
+
+## §35 Capture the inputs in the player's run (2026-11-27, FH2)
+Three artifacts the player described in words ("a vignette-like band", "trees shimmer", "the antenna
+ghosts") were settled from two key presses: F8 read back three consecutive frames of everything DLSS got
+and gave (colour, depth, vectors, stencil, output) plus a JSON of jitter, flags and preset, written four
+frames later by a worker thread. Offline, per-row and per-column statistics found the undrawn edge
+(B48), a crop of the aerial showed the ghost one frame's motion away with correct vectors (B50, and it
+killed the "missing stencil class" theory), and the vector magnitudes (220-350 px per frame) located the
+B49 error. Build the capture before the second artifact report, not after a third guess; health-check
+it in the harness (the decoded stencil classes, exact vectors) before handing it over. Its hotkey must
+not collide with another add-on's (FH2's lamp probe also used F8).
