@@ -592,7 +592,8 @@ what to look for.
   1-row / 1-column scratch. Shifting the jitter range to [0, 1) instead would lose the top/left edge on
   fullscreen draws (their edge sits exactly on the viewport) and offset the picture by half a pixel.
 - **Verify:** harness capture: the filled row equals its neighbour bit for bit in all three inputs; with the
-  fill off the row is stale. In-game result of the fix: HYPOTHESIS until FH2 FD-003's run.
+  fill off the row is stale. In-game result of the fix: VERIFIED 2026-11-28 (FH2 FD-003, Thrayant: the band
+  is gone - "no DLAA artifacts anymore, all of them are fixed").
 
 ## B49 — Motion vectors replayed from the pixel centre while the scene was jittered
 - **Symptom:** shimmer where the view expands fast (the road under a car at speed, objects passing close),
@@ -608,7 +609,9 @@ what to look for.
   unjittered (MVJittered off): the error is position-dependent, so the flag cannot absorb it.
 - **Verify:** a harness scene whose motion depends on position (zoom + pan): mean residual 0.000 px vs the
   unjittered model, exactly `(zoom - 1) * j` vs the pixel-centre model (a negative control that must fail).
-  A pure pan passes both, which is how FD-001 shipped it (methodology §34). In-game effect: HYPOTHESIS.
+  A pure pan passes both, which is how FD-001 shipped it (methodology §34). In-game effect: VERIFIED
+  2026-11-28 together with B48 and B50 (FH2 FD-003: the tree shimmer at speed is gone; the three fixes
+  shipped at once, so this one is not separated from B50).
 
 ## B50 — Thin geometry ghosts (an aerial, pine needles): MVLowRes not set
 - **Symptom (FH2 FD-002 capture):** a car's aerial faint in DLSS's output with a faded copy one frame's
@@ -621,7 +624,9 @@ what to look for.
   of the background"). At DLAA render == display, which is why the flag looked irrelevant. The ACO mod sets
   it; the FH2 mod, written fresh, did not.
 - **Fix:** set MVLowRes whenever your vectors are at the render resolution, DLAA included. Status: cause
-  from the guide and a code comparison; in-game effect HYPOTHESIS until FD-003's run.
+  from the guide and a code comparison; in-game effect VERIFIED 2026-11-28 (FH2 FD-003: the aerial no
+  longer ghosts). OPEN: a 1-px aerial still reconstructs worse under DLAA than with no AA on presets K
+  and F; only L (much more expensive) does better - thin geometry under jitter, not a wrong input.
 
 ## B51 — D3D12 ReShade add-on: biasing samplers in `create_sampler` rebuilds root signatures
 - **Symptom (VERIFIED offline 2026-11-27, FH2 harness, D3D12 debug layer):** PSO creation / draws fail
