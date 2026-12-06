@@ -66,7 +66,7 @@ recon and lifetime discipline; the failures are silent pictures, not errors.
 | motion vectors | whole-frame, previous − current in pixels via `mvs_x/y_scale`; render-res vectors need **MVLowRes** (DLSS dilates them) | ghosting; inverted = backwards smear; movers fine but world smears = **B28** (movers-only velocity buffer); thin objects ghost = no MVLowRes (**B50**); computed from depth at the pixel centre under jitter = **B49** |
 | depth | the TAA's own depth; `inverted_depth` matches its order; typed | patchy dragging at silhouettes; typeless = B29 |
 | jitter | this frame's offset in render pixels, **same direction system as the MVs** (guide §3.7.3) | wobble; in motion only = sign (**B32**); no artifact, just soft = never arrived (**B31**); added by viewport offset: the far row/column goes undrawn (**B48**) |
-| exposure | 1×1 R32F, 1.0 for post-tonemap input | brightness flicker |
+| exposure | 1×1 R32F, 1.0 for post-tonemap input in LDR mode; an SDR game with dark scenes: IsHDR on the same values + exposure = 1 / mean display luma per frame (**B52**) | brightness flicker; K smears moving light at night (**B52**) |
 | bias mask | optional; consumed by CNN presets (F) only | see methodology §16 |
 | reset | `InReset` on cuts and loading screens | ghost on the first frames after a cut (**B34**) |
 
@@ -124,6 +124,7 @@ Conventions that are routinely wrong:
 | vignette, sky moiré | preset artifact class | B7 |
 | border band smears on pans (K/J) | a screen-fixed effect in the input first (B42), then the preset | B42, B36 |
 | K/J smear on ground while panning, sky clean, bands on both sides | screen-fixed effect (vignette) in DLSS's input | B42 |
+| K: a car's shadow / tail-light glow trails behind it at night (SDR); vanilla TAA clean | dark LDR input: too little contrast for K to reject light that moves over a static surface | B52 |
 | flickering band at the bottom (or right) edge in motion, gone with jitter off; viewport jitter | the far row/column is undrawn on negative offsets; motion blur smears it | B48 |
 | shimmer where the view expands fast (road under the car), jitter on only; MVs reconstructed from depth | the reconstruction used the pixel centre, not the jittered sample | B49 |
 | aerial / needles ghost: a faded copy one frame's motion away, their MVs correct | MVLowRes missing: DLSS did not dilate | B50 |

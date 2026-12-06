@@ -1,4 +1,4 @@
-# DLSS SR bug catalogue — B1-B51
+# DLSS SR bug catalogue — B1-B52
 
 Every entry was hit and root-caused on a shipped integration (ACO unless stated). Numbers are never
 reused. Format: **Symptom · Cause · Found by · Fix · Verify.** The physics (resource reuse,
@@ -11,7 +11,8 @@ delivery and pairing · B25, B38 crashes · B26-B32 silent ports · B33 driver d
 B35-B37 transparents and the edge smear · B39 DXVK ≥ 2.7 × ReShade crash · B40 HDR on an SDR desktop · B41 DXVK 3.x descriptor heap × NGX ·
 B42 a screen-fixed vignette in the input · B43 an unjittered transparency pass · B44 PQ as LDR ·
 B45 "make DLSS lighter" · B46 the restart prompt · B47 tamper-checked exe · B48-B51 a game with no
-TAA (FH2, D3D12): viewport jitter's undrawn edge, the replay position, MVLowRes, ReShade's static samplers
+TAA (FH2, D3D12): viewport jitter's undrawn edge, the replay position, MVLowRes, ReShade's static samplers ·
+B52 dark SDR input: K smears light that moves over a static surface
 
 ---
 
@@ -636,4 +637,34 @@ what to look for.
   parameter (CBVs, tables, constants) is gone.
 - **Fix:** bias in `init_sampler`, rewriting the descriptor natively (`CreateSampler` at the same handle);
   static samplers never reach it. Shared samplers code from the D3D11 mods does not carry over as is.
+
+## B52 — K smears light that moves over a static surface in dark SDR scenes (the glow and shadow behind a car at night)
+- **Symptom (Wildlands, DXVK build, preset K, 2026-12-06):** driving at night, the light the vehicle carries over
+  the road - its shadow, contact AO, tail-light and headlight pools - trails behind it. Stills look like a dark or
+  red smear behind the car; brightened, a pool brighter than it should be behind the light. The game's own TAA does
+  not show it. F, L and M are much cleaner on the same inputs (B36: K trusts history most).
+- **Cause (VERIFIED offline 2026-12-06, in-game HYPOTHESIS until a run):** the light moves with the vehicle, the
+  surface under it does not; the motion vectors are right for the SURFACE and say "the history is here", so the
+  old lighting is carried along unless the network rejects it on brightness. Post-tonemap SDR input in LDR mode
+  puts a night scene in the bottom few percent of [0,1], and those differences are too small for K's rejection.
+  Not a wrong input: the encoding is what LDR mode expects (methodology §16: "no artifact" ≠ "correct input").
+  An edge-gated 2-frame TAA (Wildlands `0xB7909055`) lags a lighting change by half a frame, which is why vanilla is
+  clean.
+- **Found by:** ground-truth harness `D:\Claude-data\wl-ghost` (chase camera, night road, a box vehicle carrying a
+  moon shadow, AO and lamp pools; the game's tone curve, 2-phase jitter, 80% scale) with a TRAIL mask (ground whose
+  carried light changed visibly in the last 6 frames) and a no-history floor (InReset every frame): K's trail error
+  was 14x the floor (1.013 vs 0.072), all history. A daylight control and an exposure sweep pinned it on darkness.
+- **Fix (WLD-005 / WL-021):** keep the colour exactly as it is (the UNORM display values go in unchanged; NGX's
+  output stays in the input's encoding, nothing downstream changes), create the feature with **IsHDR**, and feed
+  `pInExposureTexture` a 1x1 R32F from a one-group CS each frame: exposure = clamp(1.0 / mean display luma, 1, 32),
+  eased 0.1 in log space, in a ring of textures (NGX D3D11 reads late, B19). K at night: trail 1.013 -> 0.137, the
+  whole lower frame 0.375 -> 0.147; dusk 0.68 -> 0.29, day 1.07 -> 0.86, noon 1.33 -> 1.35 (the one loss); K in LDR
+  also lags whole-scene brightness changes (night->day ramp 3.1 -> 1.2). Exposure == pre-scaling the input by the
+  same factor (identical results), so it is the network's view that changes, not the picture.
+- **Rejected, measured:** gamma -> linear + IsHDR + NGX AutoExposure (worse in the darks, sqrt-weighted); NGX
+  AutoExposure on display values (right at night, worse than LDR in daylight); any fixed exposure (the best value
+  tracks scene brightness: night 16-32, dusk 8, day 4, noon 1). L and M get ~10% worse with it - keep them on LDR.
+- **Verify:** a harness night scene with a carried light and a trail mask, LDR vs IsHDR + exposure, plus a
+  daylight and a noon control; on DXVK/Vulkan also a whole-frame positive control (an absurd exposure must change the
+  output, or the texture never arrived). In game: a live toggle that recreates the feature, ticked/unticked at night.
 
