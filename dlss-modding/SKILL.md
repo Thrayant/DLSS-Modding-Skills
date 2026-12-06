@@ -154,7 +154,7 @@ Conventions that are routinely wrong:
 | file | read it when |
 |---|---|
 | `references/integration.md` | doing the integration: recon, TAA replacement, inputs, upscaling takeover, performance, HDR, ship; FSR 3.1 through Luma (§8); a game without TAA on D3D12 (§10) |
-| `references/bug-catalog.md` | any symptom: B1-B51, symptom → cause → fix → verify |
+| `references/bug-catalog.md` | any symptom: B1-B52, symptom → cause → fix → verify |
 | `references/methodology.md` | designing a run, reading logs, porting (§21), crashes you cannot reproduce (§20), instruments that lie (§17, §22, §27-§28), harness scenes (§34), in-game input capture (§35) |
 | `references/dxvk-vulkan.md` | the game runs on DXVK: load chain, vulkan-1 shim, NGX Vulkan backend, async submit, FSE/VRR/HDR trade, DXVK 3.1 changes, ZenNV's native presenter (§12) |
 | `references/tools-reference.md` | concrete commands: shader extraction, disassembly, DLL forensics, builds, crash/hang capture, the DLSS SDK docs |
