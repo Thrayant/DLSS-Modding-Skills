@@ -531,6 +531,14 @@ what to look for.
 - **Measured (2026-11-17, ACO DXVK, NGX Vulkan, 1720x720 -> 3440x1440, RTX 3090):** E 0.65, F 0.67, J/K 1.56, M 2.99
   (dlssg_for_sm86 INT8 kernels 2.41), L 3.68 ms per frame. K at render 1146x480..3440x1440: 1.55-1.60 ms - the cost is set
   by the OUTPUT size; a higher render scale costs DLSS nothing.
+- **M and L are different: their cost grows with the RENDER size (VERIFIED 2026-12-06, same bench, Wildlands' DLL
+  310.9.1, HDR input, -> 3440x1440):** at 2752x1152 (80%) K 1.58, F 0.73, M 6.08, L 7.67 ms; at 1720x720 K 1.56, F 0.67.
+  dlssg_for_sm86 0.4.3's faster M/L kernels (`[SuperResolution] Mode` `M-INT8` / `M-PERF` / `L-INT8` / `L-PERF`, through
+  its `version.dll` proxy; they run on NGX Vulkan too, `sr_family mvlo_hdr` / `mvlo_hdr_perf` in its log): at 80% M-INT8
+  4.23, M-PERF 3.78, L-INT8 5.91, L-PERF 4.75; at 50% M-PERF 2.01, L-PERF 2.49 ms. The PERF tier is the advertised ~1.6x
+  over NVIDIA's M/L, and still never below K. They do NOTHING for K, J, F or E, and refuse LDR input by design
+  (`mvlo_ldr`): only IsHDR features qualify. So for a player on K they are a quality option (M at ~1.3-2.4x K's cost),
+  never a speed-up. `D:\Claude-data\sm86-043\srbench.ps1`; `Wildlands DLSS (DXVK)` DECISIONS D15.
 - **Why no FSR-4-style rewrite:** FSR 4's network ships as replaceable DXIL/SPIR-V; DLSS's is compiled CUDA (cubins), and
   the DLSS SDK licence (2a-2b) forbids reverse engineering, disassembly, modification and derivative works. The levers
   are the preset and the output size. ACO DXVK DECISIONS §73-§74.
