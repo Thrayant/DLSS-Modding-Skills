@@ -1,4 +1,4 @@
-# DLSS SR bug catalogue — B1-B52
+# DLSS SR bug catalogue — B1-B54
 
 Every entry was hit and root-caused on a shipped integration (ACO unless stated). Numbers are never
 reused. Format: **Symptom · Cause · Found by · Fix · Verify.** The physics (resource reuse,
@@ -676,3 +676,38 @@ what to look for.
   daylight and a noon control; on DXVK/Vulkan also a whole-frame positive control (an absurd exposure must change the
   output, or the texture never arrived). In game: a live toggle that recreates the feature, ticked/unticked at night.
 
+
+## B53 — Below 100% the engine's TAA jitter constant is not the jitter it rendered with (checker/sizzle at low scale)
+- **Symptom (Wildlands, 2026-12-09, preset K):** at 50% fine detail "sizzles" (rotor, foliage, hair, edges in a
+  regular dotted pattern) and, after standing still 3-4 s, rows of checkerboard settle into the sky and distant
+  trees along the gradient's banding. Much milder at DLAA. Looks like the 2-phase-jitter coverage limit, and it is
+  not only that.
+- **Cause (VERIFIED from an in-game capture):** the TAA cbuffer said +-0.25 render px; the projection in the
+  engine's per-view cbuffer displaced the frame by `-cb5*r` around `((1-r)/2, -(1-r)/2)` (r = render/display):
+  +-0.25 DISPLAY px plus an alignment of render samples to display pixel centres. The two agree only at 100%. DLSS was
+  told twice the real sample spacing and misplaced every new sample by 0.125 px, alternating - a checker its
+  history locks into on a still camera. Independent check: the sub-pixel image shift between two consecutive frames
+  of a still scene (least-squares on gradients, calibrated on synthetic shifts) was 0.25 px, not 0.5.
+- **Fix:** hand NGX the projection's displacement - here `(-cb5.x*rx + (1-rx)/2, -cb5.y*ry - (1-ry)/2)` (x right,
+  y down) - not the TAA constant. Keep a live A/B and log the projection's measured value beside the formula at
+  whatever scale runs. Harness at 50%: still error 1.35 -> 0.99, flicker 0.086 -> 0.049.
+- **Lesson:** the TAA's jitter field is what the TAA un-jitters with, not necessarily what the projection did -
+  an engine's own 2-frame TAA hides a 2x error as slight blur. Read the projection (P[0][2], P[1][2]) from the
+  cbuffer writes in an input capture before trusting any jitter field, and re-check at a second render scale. A
+  sign/scale sweep judged at one scale (Wildlands runs 3-4 at 100%) cannot see a scale-dependent error.
+- **Verify:** capture two consecutive frames + every cbuffer write (methodology §35); find the projection rows by
+  value (P11 is unique), compare its jitter terms frame by frame with the field you pass; shift-estimate a still scene.
+
+## B54 — The game's TAA adds the current jitter to mover vectors; DLSS gets movers that vibrate every frame
+- **Symptom (Wildlands, 2026-12-09):** grass, hair, characters and vehicles shimmer at every scale including DLAA;
+  static geometry is calm. The game flags wind-animated vegetation as movers (colour alpha), so it hits foliage most.
+- **Cause (VERIFIED from captures):** the compose transcribed the game's mover branch `prevUV = uv + mv + cb5.zw`.
+  The velocity buffer is already jitter-free; the bias suits the game's own resolve, not DLSS. Idle movers' vectors
+  read (+0.11,+0.21) then (-0.40,-0.31) px - alternating with the jitter's sign - and (-0.14,-0.05) both frames once
+  the jitter is subtracted. The static (depth-reprojection) branch was clean, which hid it: whole-frame MV stats
+  looked fine.
+- **Fix:** drop the bias for DLSS (mover and static vectors must share one convention: jitter-free). Harness, truck
+  pixels: flicker 0.709 -> 0.076 at 100%, 1.315 -> 0.113 at 50%.
+- **Verify:** in a capture of a still scene, split vectors by the mover flag and compare consecutive frames: an
+  alternation matching the jitter's sign is this bug. "Transcribe the TAA verbatim" is right for the decode, not for
+  terms that serve the TAA's own resolve.

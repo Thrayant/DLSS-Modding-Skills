@@ -77,6 +77,8 @@ Conventions that are routinely wrong:
 - If the TAA fetches history at `uv - mv`, pass `mvs_x/y_scale = -render_width/-render_height` and
   the jitter as stored. If it fetches at `uv + mv`, flip **both** the MV scale and the jitter.
   `-1/-1` scales are almost always a bug.
+- The TAA's jitter field may not be what the projection did (B53: 2x off below 100% on Wildlands): read the
+  projection's jitter terms from an input capture and check at a second render scale.
 - Jitter units: the game's un-jitter expression decides (`uv * size - jitter` = pixels). |jitter|
   must stay within ~0.5 px. Log 16 consecutive frames to see the pattern; never one sample per
   interval (methodology §23a). A 2-phase pattern (Wildlands) caps reconstruction; say so to users.
@@ -145,6 +147,8 @@ Conventions that are routinely wrong:
 | DXVK 3.x: black screen / GPU fault (nvlddmkm 153, device lost) right after DLSS's first frame; offline DLSS output all black | NGX in your own command buffer reads DXVK's descriptor heap | B41 |
 | DXVK ZenNV / WinNV: frame generation or a present hook never runs | native DXGI presenter, no VkSwapchain | `dxvk-vulkan.md` §12 |
 | "the fix didn't work" | stale binary, untaken copy, stale release package | B16 |
+| checker/sizzle at low render scale, checker rows settle into a still sky; milder at DLAA | the TAA's jitter field ≠ the projection's jitter below 100% | B53 |
+| grass/hair/vehicles shimmer at every scale, static geometry calm | mover vectors carry the jitter (a term for the game's own resolve) | B54 |
 | "make DLSS lighter" / cost per preset / rewrite DLSS like FSR 4 overrides | measured costs; not rewritable | B45 |
 | "hang" | classify it first: a GPU device loss looks identical | methodology §18 |
 | a tester says "can't really tell" | absent instrument; make the variable hot-swappable | methodology §16 |
@@ -154,7 +158,7 @@ Conventions that are routinely wrong:
 | file | read it when |
 |---|---|
 | `references/integration.md` | doing the integration: recon, TAA replacement, inputs, upscaling takeover, performance, HDR, ship; FSR 3.1 through Luma (§8); a game without TAA on D3D12 (§10) |
-| `references/bug-catalog.md` | any symptom: B1-B52, symptom → cause → fix → verify |
+| `references/bug-catalog.md` | any symptom: B1-B54, symptom → cause → fix → verify |
 | `references/methodology.md` | designing a run, reading logs, porting (§21), crashes you cannot reproduce (§20), instruments that lie (§17, §22, §27-§28), harness scenes (§34), in-game input capture (§35) |
 | `references/dxvk-vulkan.md` | the game runs on DXVK: load chain, vulkan-1 shim, NGX Vulkan backend, async submit, FSE/VRR/HDR trade, DXVK 3.1 changes, ZenNV's native presenter (§12) |
 | `references/tools-reference.md` | concrete commands: shader extraction, disassembly, DLL forensics, builds, crash/hang capture, the DLSS SDK docs |
