@@ -1,4 +1,4 @@
-# DLSS SR bug catalogue — B1-B54
+# DLSS SR bug catalogue — B1-B55
 
 Every entry was hit and root-caused on a shipped integration (ACO unless stated). Numbers are never
 reused. Format: **Symptom · Cause · Found by · Fix · Verify.** The physics (resource reuse,
@@ -675,6 +675,8 @@ what to look for.
 - **Verify:** a harness night scene with a carried light and a trail mask, LDR vs IsHDR + exposure, plus a
   daylight and a noon control; on DXVK/Vulkan also a whole-frame positive control (an absurd exposure must change the
   output, or the texture never arrived). In game: a live toggle that recreates the feature, ticked/unticked at night.
+- **Amended 2026-12-09 (B55):** uncapped, this exposure streaks daylight skies with K; cap it at the highlights
+  (brightest 2% <= 1.0). The player never saw the night smear change either way; the harness result stands.
 
 
 ## B53 — Below 100% the engine's TAA jitter constant is not the jitter it rendered with (checker/sizzle at low scale)
@@ -697,6 +699,8 @@ what to look for.
   sign/scale sweep judged at one scale (Wildlands runs 3-4 at 100%) cannot see a scale-dependent error.
 - **Verify:** capture two consecutive frames + every cbuffer write (methodology §35); find the projection rows by
   value (P11 is unique), compare its jitter terms frame by frame with the field you pass; shift-estimate a still scene.
+- **Status (2026-12-09):** real input errors, measured from captures and fixed; the player saw no visible change
+  from either live switch - the artifacts he reported were B55 and preset K's history trust (B36).
 
 ## B54 — The game's TAA adds the current jitter to mover vectors; DLSS gets movers that vibrate every frame
 - **Symptom (Wildlands, 2026-12-09):** grass, hair, characters and vehicles shimmer at every scale including DLAA;
@@ -711,3 +715,18 @@ what to look for.
 - **Verify:** in a capture of a still scene, split vectors by the mover flag and compare consecutive frames: an
   alternation matching the jitter's sign is this bug. "Transcribe the TAA verbatim" is right for the decode, not for
   terms that serve the TAA's own resolve.
+- **Status (2026-12-09):** real input errors, measured from captures and fixed; the player saw no visible change
+  from either live switch - the artifacts he reported were B55 and preset K's history trust (B36).
+
+## B55 — K + an IsHDR exposure that lifts bright content above 1.0: streak rows lock into still skies after motion
+- **Symptom (Wildlands WLD-005..008, 2026-12-09, preset K, 50%):** after the camera moves and stops, flat bright
+  areas (daylight sky) settle within seconds into horizontal dotted streak rows that stay while the view is still.
+  Neither the jitter nor the motion-vector fixes (B53/B54) change it.
+- **Cause (VERIFIED by replaying an in-game capture):** B52's exposure (1/mean display luma) is 2.1-2.7 in daylight,
+  putting the sky at 1.5-2.4 in DLSS's IsHDR view; K then builds the rows into its history once motion stops.
+  Exposure 1.0/1.25 clean, 1.4+ streaks; LDR partial; J/F/L/M clean on the same inputs.
+- **Fix:** cap the exposure at the highlights - `e = clamp(min(1/mean, 1/bright98), 1, 32)`, bright98 the luma where
+  the brightest 2% of the samples begin (a 64-bin histogram in the same one-group pass). Night scenes keep a high
+  exposure (few bright samples; harness night trail unchanged), daylight stays ~1.
+- **Verify:** a replay that reproduces it - see methodology §36: a still loop of captured frames is clean, a pan then
+  a still hold is not.

@@ -293,3 +293,12 @@ killed the "missing stencil class" theory), and the vector magnitudes (220-350 p
 B49 error. Build the capture before the second artifact report, not after a third guess; health-check
 it in the harness (the decoded stencil classes, exact vectors) before handing it over. Its hotkey must
 not collide with another add-on's (FH2's lamp probe also used F8).
+
+## §36 Replay a capture through NGX - and give the replay the motion history (2026-12-09, Wildlands)
+A capture (§35) holds a few frames of what DLSS got and gave; feeding them back through NGX offline (the same DLL,
+D3D11 and the add-on's own Vulkan backend gave byte-identical outputs) separates "DLSS makes this from these inputs"
+from "something else on the path does". Loop a still camera's frames in jitter order (Wildlands: 0,1). The trap: a
+still loop converges clean, and the in-game artifact (sky streaks) needed HISTORY - a slow pan (integer shift of the
+captured frame with matching vectors) then a still hold reproduced it exactly, and then every lever (exposure, LDR,
+preset, jitter) could be scored in minutes. Fresh dither per frame, exposure drift and frame time did not matter.
+Score with a direction-aware metric (row vs column differences) when the artifact has a direction.

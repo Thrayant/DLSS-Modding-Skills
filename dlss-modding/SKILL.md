@@ -149,6 +149,7 @@ Conventions that are routinely wrong:
 | "the fix didn't work" | stale binary, untaken copy, stale release package | B16 |
 | checker/sizzle at low render scale, checker rows settle into a still sky; milder at DLAA | the TAA's jitter field ≠ the projection's jitter below 100% | B53 |
 | grass/hair/vehicles shimmer at every scale, static geometry calm | mover vectors carry the jitter (a term for the game's own resolve) | B54 |
+| streak rows settle into a still bright sky after motion, preset K, IsHDR + exposure | exposure lifts the sky above 1.0 | B55 |
 | "make DLSS lighter" / cost per preset / rewrite DLSS like FSR 4 overrides | measured costs; not rewritable | B45 |
 | "hang" | classify it first: a GPU device loss looks identical | methodology §18 |
 | a tester says "can't really tell" | absent instrument; make the variable hot-swappable | methodology §16 |
@@ -158,8 +159,8 @@ Conventions that are routinely wrong:
 | file | read it when |
 |---|---|
 | `references/integration.md` | doing the integration: recon, TAA replacement, inputs, upscaling takeover, performance, HDR, ship; FSR 3.1 through Luma (§8); a game without TAA on D3D12 (§10) |
-| `references/bug-catalog.md` | any symptom: B1-B54, symptom → cause → fix → verify |
-| `references/methodology.md` | designing a run, reading logs, porting (§21), crashes you cannot reproduce (§20), instruments that lie (§17, §22, §27-§28), harness scenes (§34), in-game input capture (§35) |
+| `references/bug-catalog.md` | any symptom: B1-B55, symptom → cause → fix → verify |
+| `references/methodology.md` | designing a run, reading logs, porting (§21), crashes you cannot reproduce (§20), instruments that lie (§17, §22, §27-§28), harness scenes (§34), in-game input capture (§35), replaying a capture through NGX (§36) |
 | `references/dxvk-vulkan.md` | the game runs on DXVK: load chain, vulkan-1 shim, NGX Vulkan backend, async submit, FSE/VRR/HDR trade, DXVK 3.1 changes, ZenNV's native presenter (§12) |
 | `references/tools-reference.md` | concrete commands: shader extraction, disassembly, DLL forensics, builds, crash/hang capture, the DLSS SDK docs |
 | `references/superseded.md` | before re-proposing an idea: what was believed, and the evidence that killed it |
