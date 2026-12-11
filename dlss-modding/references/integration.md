@@ -2,9 +2,13 @@
 
 Verified in game on Assassin's Creed Origins (three hosts), Odyssey and Ghost Recon Wildlands. Code
 to read beside this file:
+- **2026-12-11: every `C:\Claude\AC Origins DLSS*` and `Luma AC Origins DLSS & FSR` path in this file was deleted from
+  the PC** (`game-anvilnext.md` says where the Origins work lives now: GitHub `Thrayant/ACOrigins-DLSS`, private
+  `Thrayant/ACOrigins-DLSS-DXVK`). The Luma port is gone for good; upstream `Filoppi/Luma-Framework` has the core files.
 - Luma: `C:\Claude\Luma AC Origins DLSS & FSR\Luma-Framework\Source\Games\Assassin's Creed Origins\main.cpp`
   (the module), `Source/Core/dlss/DLSS.cpp`, `Source/Core/fsr/FSR.cpp`, `Source/Core/includes/super_resolution.h`.
-- Native ReShade add-on: `C:\Claude\AC Origins DLSS\src\` (`capture.cpp`, `dlss.cpp`, `interception.cpp`).
+- Native ReShade add-on: `C:\Claude\AC Origins DLSS\src\` (`capture.cpp`, `dlss.cpp`, `interception.cpp`); now
+  `src/` of GitHub `Thrayant/ACOrigins-DLSS`.
 - Luma reference modules: Dishonored 2 (minimal deferred-context swap), FFXV (MV-decode CS),
   Metal Gear Solid 4 and Just Cause 3 (Filippo's current style).
 
@@ -173,7 +177,10 @@ Baseline: Luma + lean handlers + SR None ≈ no mod (122 vs 121 fps).
 
 Detect at swapchain init from the back-buffer format (`R16G16B16A16_FLOAT` ⇒ HDR). Re-trace in HDR
 with SR forced off. ACO's diff, the template of what to check:
-- TAA hash unchanged; t86 became FP16 **linear** ⇒ `hdr = true`; depth/motion/mask unchanged.
+- TAA hash unchanged; t86 became FP16 holding **PQ / BT.2020 code values, not linear light** (VERIFIED
+  2026-11-17, native P4-032: the HDR composite `0x5410D34A` decodes PQ; fed to DLSS as light it gave K ghost
+  trails and L off-exposure in the harness) ⇒ `hdr = true` with a PQ decode in front; depth/motion/mask
+  unchanged. The encoding comes from the pass that consumes the texture, never from its format (B44).
 - Private textures inherit formats from their sources (ACO needed zero HDR code because of this).
 - The composite is a **different hash** in HDR (it bakes the output encoding); same slots.
 - Sharpening needs a paper-white scale in HDR.

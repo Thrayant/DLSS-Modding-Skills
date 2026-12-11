@@ -20,6 +20,7 @@ re-proposing an idea; the main files state only the current truth.
 | B35's fix would be a replacement resolve that interpolates equal-sample texels | 2026-09-03 → 2026-11-13 | never built: the game ships the per-sample permutation of the same material; rebuilding it from the per-texel one is exact (token-identical) and also restores the mip bias the resolve could not |
 | soft transparents under DLSS are only B10's missing motion vectors; nothing to do on K | 2026-08 → 2026-11-13 | the transparency pass was unjittered (B43); harness: jitter + B35's fix -43% smoke error still, -42% panning (animated effects stay bounded by B10) |
 | feeding DLSS a correct reversed-Z [0,1] device depth beats the game's linear depth | 2026-08 | measured less stable on ACO; linear depth stays |
+| ACO's HDR scene colour (FP16) is linear light, so "FP16 ⇒ IsHDR" is the whole HDR path (integration §6) | 2026-08-07 → 2026-11-17 | native P4-032: it holds PQ / BT.2020 code values (the HDR composite decodes PQ); PQ fed as light gave K ghost trails and L off-exposure in the harness (B44) |
 | "DXVK 3.0.1 is 27% faster" | 2026-07 | a different benchmark area |
 | dxvk#5356 excludes DXVK 2.6-2.7 on ACO | 2026-07 | it was an AMD-driver bug; vanilla 2.7.1 is clean on NVIDIA; the shim is the blocker |
 | "set G-Sync to Fullscreen and Windowed" gives VRR on native Vulkan present | 2026-08-07 → 2026-08-26 | VRR needs independent flip; native Vulkan WSI lands in composed flip |

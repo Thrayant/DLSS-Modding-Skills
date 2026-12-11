@@ -2,7 +2,8 @@
 
 Everything here is verified against NVIDIA's own public headers
 (`github.com/NVIDIA/nvapi`) or measured in a shipped integration. The worked example is
-`C:\Claude\AC Origins DLSS\src\reflex.cpp`.
+`C:\Claude\AC Origins DLSS\src\reflex.cpp` (deleted from the PC 2026-12-11; the same file is `src/reflex.cpp` in GitHub
+`Thrayant/ACOrigins-DLSS`).
 
 **You do not need the NvAPI SDK.** Reflex is five functions and two structs. Vendoring a header
 adds a dependency and a licence obligation to save about eighty lines.

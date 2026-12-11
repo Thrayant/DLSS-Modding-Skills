@@ -1,5 +1,8 @@
 # Camera constants for DLSS-G on a deferred-context D3D11 engine (ReShade + DXVK)
 
+> **2026-12-11:** the AC Origins repos named below were deleted from the PC (`dlss-modding`
+> `references/game-anvilnext.md`); `NATIVE-FG-STUDY.md` has a copy in `C:\Claude\AC Odyssey DLSS\docs\origins\`.
+
 Distilled from Assassin's Creed Origins, builds S6-008 to S6-011 (2026-09-10/11). DLSS-G needs the
 camera matrices as CPU values when its evaluate is RECORDED, so a GPU readback cannot supply them
 without a frame of latency: they have to be observed on the CPU as the game writes them, and proven

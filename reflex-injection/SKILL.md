@@ -7,7 +7,9 @@ description: Injecting NVIDIA Reflex low-latency mode into games that never ship
 
 Reflex is five NvAPI functions and two structs, and a small number of ways to get the pacing wrong.
 Worked example: `C:\Claude\AC Origins DLSS\src\reflex.cpp` / `reflex.h` (ReShade add-on, native
-D3D11); its `docs/ROADMAP.md` run 25 produced the numbers below. Scope: Reflex for super-resolution
+D3D11); its `docs/ROADMAP.md` run 25 produced the numbers below. (2026-12-11: that repo was deleted from the PC; the
+files are `src/reflex.*` in GitHub `Thrayant/ACOrigins-DLSS`, its ROADMAP in the native bundle of the private
+`Thrayant/ACOrigins-DLSS-DXVK`; `dlss-modding` `references/game-anvilnext.md`.) Scope: Reflex for super-resolution
 mods; frame generation's latency is in `fsr3-fg-modding` (`inputs-hud-hdr.md` §4) and
 `dlss-fg-modding`. Note: the Luma ACO port ships without Reflex by Thrayant's choice.
 

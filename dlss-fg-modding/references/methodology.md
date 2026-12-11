@@ -19,7 +19,7 @@ original index text, moved here verbatim on 2026-09-14 when `SKILL.md` became an
 ## §1. The three facts that decide the whole design — VERIFIED 2026-09-09, from the SDK itself
 
 1. **DLSS-G has an official direct-NGX interface; Streamline is not required.** The DLSS SDK
-   310.6 at `C:\Claude\dlss-sdk` ships `nvsdk_ngx_defs_dlssg.h`, `nvsdk_ngx_params_dlssg.h`,
+   310.6 at `C:\Claude\dlss-sdk` (deleted 2026-12-11; `github.com/NVIDIA/DLSS`) ships `nvsdk_ngx_defs_dlssg.h`, `nvsdk_ngx_params_dlssg.h`,
    `nvsdk_ngx_helpers_dlssg.h`, **`nvsdk_ngx_helpers_dlssg_vk.h`**, `nvngx_dlssg.dll` (310.6.0) and a
    128-page *DLSS-FG Programming Guide* (310.5.0). `NGX_VK_CREATE_DLSSG` /
    `NGX_VK_EVALUATE_DLSSG` are ordinary NGX calls on the same `VkDevice` the DLSS Super Resolution

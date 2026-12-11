@@ -14,11 +14,15 @@ recon and lifetime discipline; the failures are silent pictures, not errors.
 
 ## Worked examples on this machine
 
+**2026-12-11: the three AC Origins repos were deleted from the PC** (he is on an AMD RX 9070 XT and done with Origins).
+Where their content lives now, and where each Origins fact sits in this skill: `references/game-anvilnext.md`. Origins
+commit hashes quoted anywhere in these skills are pre-rewrite; map them with the private repo's `docs/archive/COMMIT-MAP-*.txt`.
+
 | path | host | what to read there |
 |---|---|---|
-| `C:\Claude\AC Origins DLSS` | native D3D11, ReShade add-on + own ReShade fork, NGX D3D11 | `docs/ARCHITECTURE.md`: the full ACO recon (hashes, slots, cbuffer, MV encoding) |
-| `C:\Claude\Luma AC Origins DLSS & FSR` | Luma Framework game module (upstream PR), DLSS + FSR 3.1 | `docs/ROADMAP.md` runs L1-L3, F1-F8; `Luma-Framework/Source/Games/Assassin's Creed Origins/main.cpp` |
-| `C:\Claude\AC Origins DLSS (DXVK)` | DXVK ZenNV (3.1.1; 2.5.3 until 2026-11-08), NGX Vulkan + async-submit bridge, DLSS-G | `reference/luma-aco-branch.bundle` = the original Luma branch (`git clone -b aco-dlss-fsr-fg`) |
+| ~~`C:\Claude\AC Origins DLSS`~~ → GitHub `Thrayant/ACOrigins-DLSS` (source); full history in the private repo's `docs/archive/ACOrigins-DLSS-native.bundle` | native D3D11, ReShade add-on + own ReShade fork, NGX D3D11 | `docs/ARCHITECTURE.md`: the full ACO recon (hashes, slots, cbuffer, MV encoding); a copy is in `C:\Claude\AC Odyssey DLSS\docs\origins\` |
+| ~~`C:\Claude\Luma AC Origins DLSS & FSR`~~ (deleted, not archived) | Luma Framework game module (upstream PR), DLSS + FSR 3.1 | what it taught is integration §8 |
+| ~~`C:\Claude\AC Origins DLSS (DXVK)`~~ → private GitHub `Thrayant/ACOrigins-DLSS-DXVK` | DXVK ZenNV (3.1.1; 2.5.3 until 2026-11-08), NGX Vulkan + async-submit bridge, DLSS-G | `docs/DECISIONS.md` §1-§102 (the Luma branch bundle was not uploaded) |
 | `C:\Claude\Wildlands DLSS` | native D3D11 port to Ghost Recon Wildlands | `tools/extract-shaders.py`; the port that taught methodology §21 |
 | `C:\Claude\AC Odyssey DLSS` | port of the Origins native mod | — |
 | `C:\Claude\FH2 DLSS` | D3D12 (FH2 under Azimuth), ReShade add-on + fork, NGX D3D12; **a game with no TAA** | `docs/ARCHITECTURE.md` §3; integration §10; the WARP harness and the F8 capture |
@@ -164,5 +168,6 @@ Conventions that are routinely wrong:
 | `references/dxvk-vulkan.md` | the game runs on DXVK: load chain, vulkan-1 shim, NGX Vulkan backend, async submit, FSE/VRR/HDR trade, DXVK 3.1 changes, ZenNV's native presenter (§12) |
 | `references/tools-reference.md` | concrete commands: shader extraction, disassembly, DLL forensics, builds, crash/hang capture, the DLSS SDK docs |
 | `references/superseded.md` | before re-proposing an idea: what was believed, and the evidence that killed it |
+| `references/game-anvilnext.md` | AC Origins / Odyssey (AnvilNext 2.0): where the deleted Origins repos live now, and each game fact by anchor (an FSR port's starting point) |
 
 **Marking:** VERIFIED = measured (date, game, build); HYPOTHESIS = reasoned, not run.

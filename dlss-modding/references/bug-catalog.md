@@ -1,5 +1,8 @@
 # DLSS SR bug catalogue — B1-B55
 
+> **2026-12-11:** the `AC Origins DLSS*` repos named in this file were deleted from the PC; see `game-anvilnext.md` for
+> where they live now (GitHub `Thrayant/ACOrigins-DLSS`, private `Thrayant/ACOrigins-DLSS-DXVK`).
+
 Every entry was hit and root-caused on a shipped integration (ACO unless stated). Numbers are never
 reused. Format: **Symptom · Cause · Found by · Fix · Verify.** The physics (resource reuse,
 pipelined recording, loader races, colour-space chains) are engine-independent: expect these bugs in

@@ -1,5 +1,8 @@
 # DLSS on DXVK — load chain, vulkan-1 shim, NGX Vulkan backend, presentation
 
+> **2026-12-11:** `C:\Claude\AC Origins DLSS (DXVK)` was deleted from the PC; it is the private GitHub
+> `Thrayant/ACOrigins-DLSS-DXVK` now (`game-anvilnext.md`). DXVK ZenNV's 3090-era measurement data is gone too.
+
 Worked example: `C:\Claude\AC Origins DLSS (DXVK)` (DXVK 2.5.3 until 2026-11-08, then **DXVK ZenNV**
 = DXVK 3.1.1 + WinNV, `C:\Claude\DXVK ZenNV`; dxvk-nvapi 0.9.2; NVIDIA 595.97 → 616.64; RTX 3090;
 nvngx_dlss 310.6-310.9.1). Re-verify anything version-sensitive when one of those moves.

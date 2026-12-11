@@ -17,7 +17,9 @@ description: Retrofitting NVIDIA DLSS Frame Generation (DLSS-G / DLFG) into a ga
   (2026-09-09 to 2026-09-18, the last a passed run with DLSS-G as the only generator), S6-033/034
   (2026-10-16: 310.9.16; first generated in game 2026-11-08, run 31) and S6-035/036 (2026-11-08: the
   stack on DXVK ZenNV 3.1.1 — B23-B25, `live-integration.md` §11). Worked example: `C:\Claude\AC Origins DLSS (DXVK)`. Its `CLAUDE.md` top
-  block names the installed build; its `docs/DLSSG-*.md` hold one file per stage.
+  block names the installed build; its `docs/DLSSG-*.md` hold one file per stage. **2026-12-11: that repo was deleted
+  from the PC (AMD GPU now); it is the private GitHub `Thrayant/ACOrigins-DLSS-DXVK`, and Origins commit hashes quoted
+  in this skill are pre-rewrite** (`dlss-modding` `references/game-anvilnext.md`).
 - **Excludes, and points at:** the present path, pacer, hudless producer and DXVK shim
   (`fsr3-fg-modding`), and the NGX Vulkan SR backend (`dlss-modding`). DLSS-G reuses both unchanged.
 

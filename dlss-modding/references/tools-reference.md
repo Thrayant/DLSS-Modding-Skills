@@ -1,5 +1,10 @@
 # Tools and commands
 
+> **2026-12-11:** the `AC Origins DLSS*` and `Luma AC Origins DLSS & FSR` repos named in this file were deleted from the
+> PC (`game-anvilnext.md`); the Luma tools (e.g. `thread_sampler.py`) are gone with it. So are `C:\Claude\dlss-sdk`
+> (re-clone `github.com/NVIDIA/DLSS` tag `v310.9.1` if ever needed), the game itself, and the NVIDIA-only harness
+> binaries and run outputs under `D:\Claude-data` (`dlss-edge\bin*`, `sm86-043`, `fg-gt\runs`): the PC has an AMD GPU now.
+
 Toolchain on this machine: VS 2026 / v145, MSBuild at
 `C:\Program Files\Microsoft Visual Studio\18\Community\MSBuild\Current\Bin\MSBuild.exe` (run it from
 PowerShell; Git Bash mangles `/p:`), `fxc.exe` at

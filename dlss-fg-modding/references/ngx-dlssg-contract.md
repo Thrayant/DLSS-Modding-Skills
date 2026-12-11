@@ -1,5 +1,6 @@
 # The DLSS-G NGX contract (Vulkan), from the 310.6 SDK headers and the 310.5 guide
 
+(2026-12-11: `C:\Claude\dlss-sdk` was deleted with the move to an AMD GPU; the headers are in `github.com/NVIDIA/DLSS`.)
 Read off `C:\Claude\dlss-sdk\include\nvsdk_ngx_defs_dlssg.h`, `nvsdk_ngx_params_dlssg.h`,
 `nvsdk_ngx_helpers_dlssg_vk.h` and `doc\DLSS-FG Programming Guide.pdf`, then checked against the 310.1
 runtime in the harness and the game (S6-005 to S6-028). Lines marked VERIFIED ran; the rest is the

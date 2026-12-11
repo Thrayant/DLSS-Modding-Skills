@@ -1,5 +1,8 @@
 # DLSS-G on RTX 30-series: the `dlssg_for_sm86` route
 
+> **2026-12-11:** `C:\Claude\AC Origins DLSS (DXVK)`, named below, was deleted from the PC; it is the private GitHub
+> `Thrayant/ACOrigins-DLSS-DXVK` (`dlss-modding` `references/game-anvilnext.md`). The sm86 packages on D: are gone too.
+
 Source: https://github.com/sdli1995/dlssg_for_sm86 (first release 2026-09-07; README.en.md read
 2026-09-09; the repo holds prebuilt binaries only, no source).
 
