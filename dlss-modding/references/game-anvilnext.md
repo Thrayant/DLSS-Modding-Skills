@@ -9,7 +9,11 @@ If he ever wants FSR in an AnvilNext game, these pages and the two GitHub repos 
 |---|---|
 | GitHub `Thrayant/ACOrigins-DLSS` (public) | the native D3D11 mod's source (P4-032 = 1.1.0 + later fixes), README, the `llm-guide` |
 | GitHub `Thrayant/ACOrigins-DLSS-DXVK` (private) | the DXVK mod with its full history and `docs/DECISIONS.md` §1-§102; `docs/archive/`: the native mod's full history (bundle), the session digests, the retired memory notes, and the old -> new commit maps. **Every Origins commit hash quoted in these skills is pre-rewrite**: map it with `docs/archive/COMMIT-MAP-*.txt` |
-| `C:\Claude\AC Odyssey DLSS`, `C:\Claude\AC Odyssey DLSS + FSR FG (DXVK)` (local) | the same engine; the Odyssey DXVK mod still carries the FSR 3.1 frame-generation code (and `amd_fidelityfx_vk.dll`); `AC Odyssey DLSS\docs\origins\` holds copies of the Origins `ARCHITECTURE.md`, `CROSS-REPO-2026-08-18.md`, `LEGAL.md`, `NATIVE-FG-STUDY.md` |
+| GitHub `Thrayant/ACOdyssey-DLSS` (private) | the Odyssey native mod (port of Origins P4-018/019, `ODY-006`); `docs/origins/` holds copies of the Origins `ARCHITECTURE.md`, `CROSS-REPO-2026-08-18.md`, `LEGAL.md`, `NATIVE-FG-STUDY.md` |
+| GitHub `Thrayant/ACOdyssey-DLSS-DXVK` (private), **AC Odyssey DLSS (DXVK)** | the Odyssey DXVK mod (named `AC Odyssey DLSS + FSR FG (DXVK)` until 2026-12-11): the last live FSR 3.1 frame-generation code (`src/fsr3fg*.h`, `src/hudless.cpp`) and the self-built `third-party/amd_fidelityfx_vk.dll` (+ the build before it) |
+
+Both Odyssey repos were deleted from the PC on 2026-12-11 as well, after upload; their hashes are pre-rewrite too
+(`docs/archive/COMMIT-MAP.txt` in each). Nothing AnvilNext is left locally: clone from GitHub (`gh repo clone Thrayant/<repo>`).
 
 ## The facts, by anchor (VERIFIED on Origins; Odyssey shares the engine)
 
@@ -34,6 +38,6 @@ If he ever wants FSR in an AnvilNext game, these pages and the two GitHub repos 
 - Native D3D11 on an AMD card puts the game on its own AMD path with the real `amd_ags_x64.dll`, so the DXVK mod's
   NVIDIA-identity and AGS stand-in work is moot.
 - FSR 3.1 has no D3D11 backend. The routes are Luma's DX11 FSR (stalled before, `integration.md` §8), a D3D12 side
-  device (the Origins `NATIVE-FG-STUDY.md`, copied into `AC Odyssey DLSS\docs\origins\`), or DXVK + FSR's Vulkan
-  backend (the Odyssey DXVK mod's route).
+  device (the Origins `NATIVE-FG-STUDY.md`, copied into `ACOdyssey-DLSS` `docs/origins/`), or DXVK + FSR's Vulkan
+  backend (the Odyssey DXVK mod's route, `ACOdyssey-DLSS-DXVK`).
 - Every input fact above is vendor-neutral: it is the game's data, not NGX's.

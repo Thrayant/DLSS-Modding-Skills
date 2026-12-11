@@ -20,11 +20,11 @@ commit hashes quoted anywhere in these skills are pre-rewrite; map them with the
 
 | path | host | what to read there |
 |---|---|---|
-| ~~`C:\Claude\AC Origins DLSS`~~ → GitHub `Thrayant/ACOrigins-DLSS` (source); full history in the private repo's `docs/archive/ACOrigins-DLSS-native.bundle` | native D3D11, ReShade add-on + own ReShade fork, NGX D3D11 | `docs/ARCHITECTURE.md`: the full ACO recon (hashes, slots, cbuffer, MV encoding); a copy is in `C:\Claude\AC Odyssey DLSS\docs\origins\` |
+| ~~`C:\Claude\AC Origins DLSS`~~ → GitHub `Thrayant/ACOrigins-DLSS` (source); full history in the private repo's `docs/archive/ACOrigins-DLSS-native.bundle` | native D3D11, ReShade add-on + own ReShade fork, NGX D3D11 | `docs/ARCHITECTURE.md`: the full ACO recon (hashes, slots, cbuffer, MV encoding); a copy is in private `Thrayant/ACOdyssey-DLSS` `docs/origins/` |
 | ~~`C:\Claude\Luma AC Origins DLSS & FSR`~~ (deleted, not archived) | Luma Framework game module (upstream PR), DLSS + FSR 3.1 | what it taught is integration §8 |
 | ~~`C:\Claude\AC Origins DLSS (DXVK)`~~ → private GitHub `Thrayant/ACOrigins-DLSS-DXVK` | DXVK ZenNV (3.1.1; 2.5.3 until 2026-11-08), NGX Vulkan + async-submit bridge, DLSS-G | `docs/DECISIONS.md` §1-§102 (the Luma branch bundle was not uploaded) |
 | `C:\Claude\Wildlands DLSS` | native D3D11 port to Ghost Recon Wildlands | `tools/extract-shaders.py`; the port that taught methodology §21 |
-| `C:\Claude\AC Odyssey DLSS` | port of the Origins native mod | — |
+| ~~`C:\Claude\AC Odyssey DLSS`~~ → private GitHub `Thrayant/ACOdyssey-DLSS` (deleted from the PC 2026-12-11, like its DXVK sibling `ACOdyssey-DLSS-DXVK`) | port of the Origins native mod | `docs/origins/` (copies of the Origins docs) |
 | `C:\Claude\FH2 DLSS` | D3D12 (FH2 under Azimuth), ReShade add-on + fork, NGX D3D12; **a game with no TAA** | `docs/ARCHITECTURE.md` §3; integration §10; the WARP harness and the F8 capture |
 
 ## Standing warnings
