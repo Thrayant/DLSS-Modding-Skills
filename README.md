@@ -1,4 +1,4 @@
-# DLSS-Modding-Skills (private)
+# DLSS-Modding-Skills
 
 Three Claude Code skills, written while retrofitting NVIDIA DLSS, DLSS Frame Generation and Reflex into games that never
 shipped them (Assassin's Creed Origins and Odyssey, Ghost Recon Wildlands, Forza Horizon 2 under Azimuth), July to
